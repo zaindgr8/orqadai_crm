@@ -8,6 +8,7 @@ import { toggleRoutingAction } from "../actions";
 import { TeamForm } from "./team-form";
 import { AiAssistant } from "./ai-assistant";
 import { AiKeyForm } from "./ai-key-form";
+import { ROUTES } from "@/server/api/rest";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -35,7 +36,7 @@ export default async function SettingsPage() {
     .orderBy(asc(schema.users.name));
 
   const tokens = await db
-    .select({ id: schema.apiTokens.id, name: schema.apiTokens.name, prefix: schema.apiTokens.prefix, lastUsedAt: schema.apiTokens.lastUsedAt, createdAt: schema.apiTokens.createdAt })
+    .select({ id: schema.apiTokens.id, name: schema.apiTokens.name, prefix: schema.apiTokens.prefix, readOnly: schema.apiTokens.readOnly, lastUsedAt: schema.apiTokens.lastUsedAt, createdAt: schema.apiTokens.createdAt })
     .from(schema.apiTokens)
     .where(and(eq(schema.apiTokens.userId, session.user.id), isNull(schema.apiTokens.revokedAt)))
     .orderBy(desc(schema.apiTokens.createdAt));
@@ -47,7 +48,7 @@ export default async function SettingsPage() {
     .limit(1);
 
   const example = `curl -X POST ${origin}/api/v1/leads \\
-  -H "x-api-key: ${manager ? session.org.apiKey : "<your API key>"}" \\
+  -H "Authorization: Bearer ${manager ? session.org.apiKey : "<your key or token>"}" \\
   -H "content-type: application/json" \\
   -d '{"name":"Test Lead","phone":"0501112233","source":"website","area":"JVC","budgetMax":1200000}'`;
 
@@ -70,7 +71,7 @@ export default async function SettingsPage() {
         <p className="max-w-xs text-sm text-slate-500">Need more users or want to renew? Contact Devmate Solutions and we&apos;ll update your plan the same day.</p>
       </section>
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card p-5">
+        <section className="card min-w-0 p-5">
           <h2 className="font-semibold">Team</h2>
           <p className="text-xs text-slate-500">Agents with lead routing on receive new leads by round-robin.</p>
           <ul className="mt-4 divide-y divide-line">
@@ -102,21 +103,41 @@ export default async function SettingsPage() {
           {manager && <TeamForm canAddManager={session.user.role === "owner"} />}
         </section>
 
-        <section id="lead-api" className="card scroll-mt-6 p-5">
-          <h2 className="font-semibold">Lead intake API</h2>
+        <section id="api" className="card min-w-0 scroll-mt-6 p-5">
+          <h2 className="font-semibold">PropMate API</h2>
           <p className="text-xs text-slate-500">
-            Send leads from your website, Property Finder, Bayut, Meta or Zapier. Duplicates are merged automatically.
+            One key for everything: add leads from your website, Property Finder, Bayut, Meta or Zapier, and read or change leads, tasks, listings, projects, pipeline
+            and reports from your own systems. Duplicates are merged automatically.
           </p>
           {manager ? (
             <>
-              <p className="label mt-4">API key</p>
+              <p className="label mt-4">Company API key</p>
               <code className="block break-all rounded-lg bg-canvas px-3 py-2 font-mono text-xs">{session.org.apiKey}</code>
+              <p className="mt-1 text-xs text-slate-500">Full access to your company&apos;s data. Keep it on your server or in Zapier, never in a web page.</p>
             </>
           ) : (
-            <p className="mt-4 text-sm text-slate-500">Ask a manager for the API key.</p>
+            <p className="mt-4 text-sm text-slate-500">Ask a manager for the company API key, or create your own personal token below. It sees only what you can see.</p>
           )}
-          <p className="label mt-4">Example</p>
+          <p className="label mt-4">Add a lead</p>
           <pre className="overflow-x-auto rounded-lg bg-ink p-3 font-mono text-xs text-white/90">{example}</pre>
+          <p className="label mt-4">Read data, e.g. today&apos;s tasks</p>
+          <pre className="overflow-x-auto rounded-lg bg-ink p-3 font-mono text-xs text-white/90">{`curl ${origin}/api/v1/tasks?when=today \\
+  -H "Authorization: Bearer ${manager ? session.org.apiKey : "<your key or token>"}"`}</pre>
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-medium text-brand">All {ROUTES.length + 1} endpoints</summary>
+            <ul className="mt-2 space-y-1 font-mono text-xs">
+              <li><span className="inline-block w-12 font-semibold">POST</span>/api/v1/leads <span className="font-sans text-slate-500">· Add a lead</span></li>
+              {ROUTES.map((r) => (
+                <li key={`${r.method} ${r.path}`}>
+                  <span className="inline-block w-12 font-semibold">{r.method}</span>/api/v1/{r.path.replace(":id", "{id}")} <span className="font-sans text-slate-500">· {r.summary}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-slate-500">
+              Full reference for developers and tools such as Zapier, Make or Meta Muse:{" "}
+              <a href="/api/v1/openapi.json" target="_blank" className="text-brand hover:underline">{origin}/api/v1/openapi.json</a>
+            </p>
+          </details>
         </section>
       </div>
 
@@ -139,7 +160,7 @@ export default async function SettingsPage() {
           <div>
             <h2 className="font-semibold">Connect outside AI apps (PropMate MCP)</h2>
             <p className="max-w-2xl text-xs text-slate-500">
-              Use PropMate from Claude, Cursor, Meta Muse or any MCP-compatible assistant. Ask about your leads, tasks and reports in plain English, and let it log calls,
+              Personal tokens work for AI apps (Claude, Cursor, Meta Muse) and for the PropMate API, with your own access. Use PropMate from any MCP-compatible assistant. Ask about your leads, tasks and reports in plain English, and let it log calls,
               book site visits and update statuses for you. It sees exactly what you can see in PropMate.
             </p>
           </div>

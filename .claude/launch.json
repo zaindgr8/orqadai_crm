@@ -22,7 +22,9 @@
       "port": 3001,
       "env": {
         "DATABASE_URL": "postgres://zainulabideen@localhost:5432/propmate",
-        "PM_DIST_DIR": ".next-demo"
+        "PM_DIST_DIR": ".next-demo",
+        "INBOUND_EMAIL_DOMAIN": "leads.propmate.test",
+        "INBOUND_EMAIL_SECRET": "local-dev-inbound-secret"
       }
     }
   ]

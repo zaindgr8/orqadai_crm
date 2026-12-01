@@ -36,6 +36,20 @@
       "when": 1796139216775,
       "tag": "0004_assistant_and_support",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796142010462,
+      "tag": "0005_token_read_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796143190060,
+      "tag": "0006_lead_connections",
+      "breakpoints": true
     }
   ]
 }

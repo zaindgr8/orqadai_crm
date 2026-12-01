@@ -101,11 +101,12 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
       <li><a href="#ai">4. AI assistant</a></li>
       <li><a href="#sources">5. Connect lead sources</a></li>
       <li><a href="#portals">6. Property Finder, Bayut, Dubizzle</a></li>
-      <li><a href="#api-vs-native">7. Lead API vs native</a></li>
-      <li><a href="#soon">8. Coming soon</a></li>
-      <li><a href="#access">9. How we unlock the rest</a></li>
-      <li><a href="#reelly">10. Reelly key: who owns it</a></li>
-      <li><a href="#admin">11. For Devmate staff</a></li>
+      <li><a href="#rest">7. PropMate API</a></li>
+      <li><a href="#api-vs-native">8. API vs native</a></li>
+      <li><a href="#soon">9. Coming soon</a></li>
+      <li><a href="#access">10. How we unlock the rest</a></li>
+      <li><a href="#reelly">11. Reelly key: who owns it</a></li>
+      <li><a href="#admin">12. For Devmate staff</a></li>
     </ol>
   </nav>
 
@@ -120,7 +121,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
     <li><div><b>Sign in</b><p><span class="path">/login</span> takes you to the Dashboard.</p></div></li>
     <li><div><b>Add your team</b><p>Settings → Team → Add team member. Enter name, email, a temporary password, role (Manager or Agent) and RERA broker card number. Your plan card shows how many seats are used.</p></div></li>
     <li><div><b>Choose who gets new leads</b><p>In Settings → Team, each person shows "Gets new leads" or "Not getting leads". Click to switch. New leads go to those agents in turn.</p></div></li>
-    <li><div><b>Connect your lead sources</b><p>Copy the API key in Settings → Lead intake API and follow <a href="#sources">section 5</a>. Devmate can do this for you.</p></div></li>
+    <li><div><b>Connect your lead sources</b><p>Copy the company API key in Settings → PropMate API and follow <a href="#sources">section 5</a>. Devmate can do this for you.</p></div></li>
     <li><div><b>Add your inventory</b><p>Listings → Add listing, and Projects → Add project, then its units.</p></div></li>
     <li><div><b>Set monthly targets</b><p>Team → enter calls, site visits and deals for each agent → Save.</p></div></li>
     <li><div><b>Turn on the AI assistant</b><p>Settings → AI assistant → add a Claude, ChatGPT, Gemini or Muse Spark key. See <a href="#ai">section 4</a>.</p></div></li>
@@ -185,7 +186,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <p>Shows what's working now and what's coming soon. On a coming-soon card, press <b>Request activation</b>. Devmate gets your request with your name and email and contacts you. "Contact support" at the bottom sends any other message.</p>
 
   <h3>Settings</h3>
-  <p>Your plan (seats used, renewal date), team and lead routing, the lead API key, the AI assistant key, and tokens for outside AI apps.</p>
+  <p>Your plan (seats used, renewal date), team and lead routing, the PropMate API key, the AI assistant key, and personal tokens for AI apps and the API.</p>
 </section>
 
 <section id="ai">
@@ -229,10 +230,10 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
 <section id="sources">
   <p class="eyebrow">Lead sources</p>
   <h2>5. Connect lead sources</h2>
-  <p class="lede">Every source reaches PropMate through one address, the <b>Lead API</b>. Your website can call it directly. For other sources, an automation tool (Zapier, Make or n8n) passes each lead along.</p>
+  <p class="lede">Every source reaches PropMate through one address on the <b>PropMate API</b>. Your website can call it directly. For other sources, an automation tool (Zapier, Make or n8n) passes each lead along.</p>
 
-  <h3>The Lead API in one minute</h3>
-  <p>Send a POST to <span class="path">https://propmate.devmatesolutions.com/api/v1/leads</span> with your key in the <code>x-api-key</code> header (Settings → Lead intake API).</p>
+  <h3>Adding a lead through the API</h3>
+  <p>Send a POST to <span class="path">https://propmate.devmatesolutions.com/api/v1/leads</span> with your company API key as <code>Authorization: Bearer pm_live_…</code> (Settings → PropMate API). Older setups that send <code>x-api-key</code> keep working.</p>
 <pre><code>{
   "name": "Ahmed Khan",          // required
   "phone": "050 123 4567",       // phone or email required
@@ -258,7 +259,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <h3>B. Any tool with Zapier (same steps in Make or n8n)</h3>
   <ol class="steps">
     <li><div><b>Create a Zap</b><p>Trigger: the app the lead comes from (Facebook Lead Ads, Google Sheets, Typeform, Gmail, Email by Zapier…).</p></div></li>
-    <li><div><b>Action: Webhooks by Zapier → POST</b><p>URL: <span class="path">https://propmate.devmatesolutions.com/api/v1/leads</span> · Payload type: JSON · Header: <code>x-api-key</code> = your key.</p></div></li>
+    <li><div><b>Action: Webhooks by Zapier → POST</b><p>URL: <span class="path">https://propmate.devmatesolutions.com/api/v1/leads</span> · Payload type: JSON · Header: <code>Authorization</code> = <code>Bearer</code> plus your company API key.</p></div></li>
     <li><div><b>Map the fields</b><p>name, phone, email, message, and a fixed <code>source</code> such as <code>meta</code>.</p></div></li>
     <li><div><b>Test and turn on</b><p>Zapier shows the reply. 201 means the lead is in PropMate.</p></div></li>
   </ol>
@@ -304,12 +305,51 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <div class="note">Ask your portal account manager two questions: "Can you send our leads to our CRM's webhook?" and "Do you accept an XML listing feed from our CRM?" Send the answers to Devmate through Contact support.</div>
 </section>
 
+<section id="rest">
+  <p class="eyebrow">Developers</p>
+  <h2>7. PropMate API: read and change everything</h2>
+  <p class="lede">The same key that adds leads also reads and changes leads, tasks, listings, projects, pipeline and reports. Use it for your own website, dashboards, Zapier, Make or a developer's integration.</p>
+
+  <h3>Which key to use</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Key</th><th>Starts with</th><th>Where</th><th>Access</th></tr></thead>
+    <tbody>
+      <tr><td>Company API key</td><td><code>pm_live_</code></td><td>Settings → PropMate API (owners and managers)</td><td>The whole company. Changes are recorded under the first owner.</td></tr>
+      <tr><td>Personal token</td><td><code>pm_pat_</code></td><td>Settings → Connect outside AI apps → Create token</td><td>Only what that person can see. Choose Read and write or Read only.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Send either one as <code>Authorization: Bearer &lt;key&gt;</code>. All times are Dubai time and money is AED.</p>
+
+  <h3>Endpoints</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Area</th><th>Read</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td>Leads</td><td><code>GET /api/v1/leads</code><br><code>GET /api/v1/leads/{id}</code></td><td><code>POST /api/v1/leads</code> add<br><code>PATCH /api/v1/leads/{id}</code> edit<br><code>POST …/{id}/status</code> · <code>…/assign</code> · <code>…/activities</code></td></tr>
+      <tr><td>Tasks</td><td><code>GET /api/v1/tasks?when=today</code></td><td><code>POST /api/v1/tasks</code><br><code>POST /api/v1/tasks/{id}/complete</code></td></tr>
+      <tr><td>Listings</td><td><code>GET /api/v1/listings</code></td><td><code>POST /api/v1/listings</code><br><code>POST /api/v1/listings/{id}/status</code></td></tr>
+      <tr><td>Projects</td><td><code>GET /api/v1/projects?include_units=true</code></td><td><code>POST /api/v1/projects</code><br><code>POST /api/v1/projects/{id}/units</code><br><code>POST /api/v1/units/{id}/status</code></td></tr>
+      <tr><td>Reports</td><td><code>GET /api/v1/pipeline</code><br><code>GET /api/v1/reports/performance</code></td><td>—</td></tr>
+      <tr><td>Team</td><td><code>GET /api/v1/team</code></td><td><code>POST /api/v1/team/targets</code></td></tr>
+    </tbody>
+  </table></div>
+<pre><code># Today's tasks
+curl "https://propmate.devmatesolutions.com/api/v1/tasks?when=today" \
+  -H "Authorization: Bearer pm_live_YOUR_KEY"
+
+# Move a lead to Site visit
+curl -X POST https://propmate.devmatesolutions.com/api/v1/leads/LEAD_ID/status \
+  -H "Authorization: Bearer pm_live_YOUR_KEY" -H "content-type: application/json" \
+  -d '{"status":"site_visit"}'</code></pre>
+  <p>The full reference, with every field, is at <span class="path">/api/v1/openapi.json</span>. Tools such as Postman, Zapier, Make and Meta Muse can read it to set themselves up.</p>
+  <p class="small">Errors come back as <code>{"error": "…"}</code> in plain words: 400 fix the request, 401 wrong key, 403 not allowed (for example a read-only token, or an agent assigning leads), 404 not found.</p>
+</section>
+
 <section id="api-vs-native">
   <p class="eyebrow">Explained</p>
-  <h2>7. Lead API vs native connectors</h2>
+  <h2>8. API vs native connectors</h2>
   <p class="lede">Both put leads in PropMate. The difference is who does the connecting and how fast and complete it is.</p>
   <div class="tbl"><table>
-    <thead><tr><th></th><th>Lead API (works now)</th><th>Native connector (coming soon)</th></tr></thead>
+    <thead><tr><th></th><th>PropMate API (works now)</th><th>Native connector (coming soon)</th></tr></thead>
     <tbody>
       <tr><td>How it connects</td><td>You (or Zapier, Make, a website) send each lead to PropMate's address</td><td>PropMate connects to the portal or ad account directly, after a partner approval</td></tr>
       <tr><td>Setup</td><td>10–20 minutes per source, one Zap each</td><td>One click or one form in Integrations</td></tr>
@@ -324,7 +364,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
 
 <section id="soon">
   <p class="eyebrow">Roadmap</p>
-  <h2>8. What's coming soon</h2>
+  <h2>9. What's coming soon</h2>
   <p>These show "Coming soon" in PropMate with a Request activation button.</p>
   <div class="cards">
     <div class="card"><h4>Portal leads <span class="pill soon">Soon</span></h4><p>Property Finder, Bayut, Dubizzle direct.</p></div>
@@ -342,7 +382,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
 
 <section id="access">
   <p class="eyebrow">For Devmate</p>
-  <h2>9. How we unlock the rest</h2>
+  <h2>10. How we unlock the rest</h2>
   <p class="lede">What each item needs, in the order we recommend. Partner programmes change, so confirm each one with the provider before promising dates.</p>
   <div class="tbl"><table>
     <thead><tr><th>Feature</th><th>What we need</th><th>Who and how</th></tr></thead>
@@ -364,7 +404,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
 
 <section id="reelly">
   <p class="eyebrow">Decision</p>
-  <h2>10. Reelly key: one per company, or one for everyone?</h2>
+  <h2>11. Reelly key: one per company, or one for everyone?</h2>
   <p><b>Recommendation: one Reelly key per company, set by the owner in Settings, not one per agent.</b> If Reelly agrees to a platform partnership, add a Devmate key as the default for companies that don't have their own.</p>
   <div class="tbl"><table>
     <thead><tr><th>Option</th><th>Good</th><th>Problem</th></tr></thead>
@@ -379,7 +419,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
 
 <section id="admin">
   <p class="eyebrow">Devmate staff</p>
-  <h2>11. Giving companies access</h2>
+  <h2>12. Giving companies access</h2>
   <ol class="steps">
     <li><div><b>Receive payment</b><p>The client pays Devmate directly.</p></div></li>
     <li><div><b>Open /admin</b><p>Only Devmate staff see it in the menu.</p></div></li>

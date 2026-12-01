@@ -5,6 +5,7 @@ import { db, schema } from "../db";
 import { orgHasAccess } from "../auth";
 
 export type McpSession = { user: schema.User; org: schema.Organization };
+export type TokenSession = McpSession & { readOnly: boolean };
 
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -17,7 +18,7 @@ export function newToken() {
 }
 
 /** Resolve "Authorization: Bearer pm_pat_…" to a signed-in user, or null. */
-export async function authenticateBearer(header: string | null): Promise<McpSession | null> {
+export async function authenticateBearer(header: string | null): Promise<TokenSession | null> {
   const token = header?.match(/^Bearer\s+(pm_pat_[A-Za-z0-9_-]{20,})$/)?.[1];
   if (!token) return null;
   const [row] = await db
@@ -32,5 +33,5 @@ export async function authenticateBearer(header: string | null): Promise<McpSess
   if (!row.token.lastUsedAt || Date.now() - row.token.lastUsedAt.getTime() > 60_000) {
     await db.update(schema.apiTokens).set({ lastUsedAt: new Date() }).where(eq(schema.apiTokens.id, row.token.id));
   }
-  return { user: row.user, org: row.org };
+  return { user: row.user, org: row.org, readOnly: row.token.readOnly };
 }

@@ -760,6 +760,10 @@ export function assistantTools() {
   return listTools().map((t) => ({ name: t.name, title: t.title, description: t.description, schema: t.inputSchema, readOnly: tools.find((x) => x.name === t.name)!.readOnly }));
 }
 
+export function isReadOnlyTool(name: string) {
+  return tools.find((t) => t.name === name)?.readOnly ?? true;
+}
+
 export function toolTitle(name: string) {
   return tools.find((t) => t.name === name)?.title ?? name;
 }

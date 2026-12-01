@@ -20,7 +20,8 @@ export async function createTokenAction(_: TokenState, formData: FormData): Prom
     .where(and(eq(schema.apiTokens.userId, session.user.id), isNull(schema.apiTokens.revokedAt)));
   if (n >= 10) return { error: "You have 10 active tokens. Turn one off first." };
   const t = newToken();
-  await db.insert(schema.apiTokens).values({ orgId: session.org.id, userId: session.user.id, name: name.data, tokenHash: t.hash, prefix: t.prefix });
+  const readOnly = formData.get("access") === "read";
+  await db.insert(schema.apiTokens).values({ orgId: session.org.id, userId: session.user.id, name: name.data, tokenHash: t.hash, prefix: t.prefix, readOnly });
   revalidatePath("/settings");
   return { token: t.token };
 }

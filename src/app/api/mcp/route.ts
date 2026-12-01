@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateBearer } from "@/server/mcp/auth";
-import { callTool, listTools, SERVER_INSTRUCTIONS } from "@/server/mcp/tools";
+import { callTool, isReadOnlyTool, listTools, SERVER_INSTRUCTIONS } from "@/server/mcp/tools";
 
 /**
  * PropMate MCP server (Model Context Protocol, Streamable HTTP, stateless JSON responses).
@@ -51,9 +51,12 @@ export async function POST(req: NextRequest) {
       case "ping":
         return { jsonrpc: "2.0", id: m.id, result: {} };
       case "tools/list":
-        return { jsonrpc: "2.0", id: m.id, result: { tools: listTools() } };
+        return { jsonrpc: "2.0", id: m.id, result: { tools: session.readOnly ? listTools().filter((t) => t.annotations.readOnlyHint) : listTools() } };
       case "tools/call": {
         const name = String(m.params?.name ?? "");
+        if (session.readOnly && !isReadOnlyTool(name)) {
+          return { jsonrpc: "2.0", id: m.id, result: { isError: true, content: [{ type: "text", text: "This token is read-only, so it can't change data. Create a read-and-write token in PropMate → Settings." }] } };
+        }
         return { jsonrpc: "2.0", id: m.id, result: await callTool(session, name, m.params?.arguments) };
       }
       default:

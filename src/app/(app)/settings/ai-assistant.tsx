@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { createTokenAction, revokeTokenAction } from "./token-actions";
 
-type Token = { id: string; name: string; prefix: string; lastUsedAt: string | null; createdAt: string };
+type Token = { id: string; name: string; prefix: string; readOnly: boolean; lastUsedAt: string | null; createdAt: string };
 
 function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
@@ -52,8 +52,12 @@ export function AiAssistant({ endpoint, tokens }: { endpoint: string; tokens: To
 
       <form action={action} className="space-y-2">
         <p className="label">Your tokens</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <input name="name" required maxLength={60} placeholder="Name, e.g. Claude on my laptop" className="input" />
+          <select name="access" defaultValue="write" aria-label="Access" className="input w-auto shrink-0">
+            <option value="write">Read and write</option>
+            <option value="read">Read only</option>
+          </select>
           <button disabled={pending} className="btn-primary shrink-0">{pending ? "Creating…" : "Create token"}</button>
         </div>
         {state?.error && <p className="text-sm text-coral-dark">{state.error}</p>}
@@ -75,7 +79,7 @@ export function AiAssistant({ endpoint, tokens }: { endpoint: string; tokens: To
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{t.name}</p>
               <p className="text-xs text-slate-500">
-                <span className="font-mono">{t.prefix}…</span> · {t.lastUsedAt ? `last used ${new Date(t.lastUsedAt).toLocaleDateString("en-GB")}` : "never used"}
+                <span className="font-mono">{t.prefix}…</span> · {t.readOnly ? "read only" : "read and write"} · {t.lastUsedAt ? `last used ${new Date(t.lastUsedAt).toLocaleDateString("en-GB")}` : "never used"}
               </p>
             </div>
             <form action={revokeTokenAction.bind(null, t.id)}>

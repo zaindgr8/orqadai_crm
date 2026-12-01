@@ -86,6 +86,7 @@ export const unitStatusEnum = pgEnum("unit_status", ["available", "reserved", "s
 export const supportRequestStatusEnum = pgEnum("support_request_status", ["open", "done"]);
 export const aiProviderEnum = pgEnum("ai_provider", ["anthropic", "openai", "google", "meta"]);
 export const aiRoleEnum = pgEnum("ai_role", ["user", "assistant", "tool"]);
+export const connectionKindEnum = pgEnum("connection_kind", ["lead_email", "webhook", "google_ads"]);
 
 // ---------- Tables ----------
 
@@ -368,6 +369,8 @@ export const apiTokens = pgTable(
     tokenHash: text("token_hash").notNull().unique(),
     /** First characters, so people can tell their tokens apart. */
     prefix: text("prefix").notNull(),
+    /** Read-only tokens can look things up but never change data. */
+    readOnly: boolean("read_only").notNull().default(false),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     ...timestamps,
@@ -446,6 +449,58 @@ export const aiMessages = pgTable(
   (t) => [index("ai_messages_conversation_idx").on(t.conversationId, t.createdAt)],
 );
 
+/**
+ * A way for leads to reach a company without Devmate's help: its lead email address,
+ * a webhook URL for one source, or a Google Ads lead form webhook.
+ */
+export const leadConnections = pgTable(
+  "lead_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: connectionKindEnum("kind").notNull(),
+    name: text("name").notNull(),
+    /** Source given to leads from this connection (email detects the portal itself). */
+    source: leadSourceEnum("source").notNull().default("other"),
+    /** Email local part or URL token. Unguessable. */
+    token: text("token").notNull().unique(),
+    /** Google Ads "key" that Google sends with each lead. */
+    secret: text("secret"),
+    active: boolean("active").notNull().default(true),
+    eventCount: integer("event_count").notNull().default(0),
+    lastEventAt: timestamp("last_event_at", { withTimezone: true }),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("lead_connections_org_idx").on(t.orgId)],
+);
+
+/** What arrived on a connection, so companies can see it working (or why it didn't). */
+export const leadConnectionEvents = pgTable(
+  "lead_connection_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => leadConnections.id, { onDelete: "cascade" }),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** lead, duplicate, test, confirmation (e.g. Gmail forwarding code), failed */
+    outcome: text("outcome").notNull(),
+    summary: text("summary").notNull(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    /** Small excerpt of what arrived, for failed or confirmation events. */
+    detail: text("detail"),
+    ...timestamps,
+  },
+  (t) => [index("lead_connection_events_conn_idx").on(t.connectionId, t.createdAt)],
+);
+
+export type LeadConnection = typeof leadConnections.$inferSelect;
+export type ConnectionKind = (typeof connectionKindEnum.enumValues)[number];
 export type SupportRequest = typeof supportRequests.$inferSelect;
 export type AiProvider = (typeof aiProviderEnum.enumValues)[number];
 export type AiSettings = typeof aiSettings.$inferSelect;

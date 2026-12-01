@@ -16,7 +16,7 @@ export default async function IntegrationsPage() {
     .from(schema.supportRequests)
     .where(and(eq(schema.supportRequests.orgId, session.org.id), eq(schema.supportRequests.status, "open")));
   const requested = new Set(open.map((r) => r.feature));
-  const live = INTEGRATIONS.filter((i) => i.status === "live").length;
+  const live = INTEGRATIONS.filter((i) => i.status !== "soon").length;
 
   return (
     <>
@@ -32,6 +32,8 @@ export default async function IntegrationsPage() {
                   <h3 className="font-semibold">{i.name}</h3>
                   {i.status === "live" ? (
                     <span className="shrink-0 rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark">Working</span>
+                  ) : i.status === "partial" ? (
+                    <span className="shrink-0 rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark">Works by email</span>
                   ) : (
                     <span className="shrink-0 rounded-full bg-sand px-2 py-0.5 text-[11px] font-semibold text-slate-600">Coming soon</span>
                   )}
@@ -42,9 +44,16 @@ export default async function IntegrationsPage() {
                     <b className="font-semibold">Today:</b> {i.today}
                   </p>
                 )}
-                <div className="mt-auto pt-1">
+                <div className="mt-auto flex flex-wrap gap-2 pt-1">
                   {i.status === "live" && i.href ? (
-                    <Link href={i.href} className="btn-secondary h-9 px-3 text-sm">Open</Link>
+                    <Link href={i.href} className="btn-secondary h-9 px-3 text-sm">Set up</Link>
+                  ) : i.status === "partial" && i.href ? (
+                    <>
+                      <Link href={i.href} className="btn-primary h-9 px-3 text-sm">Set up now</Link>
+                      {i.connect && <Link href={i.connect} className="btn-secondary h-9 px-3 text-sm">Direct connect</Link>}
+                    </>
+                  ) : i.connect ? (
+                    <Link href={i.connect} className="btn-secondary h-9 px-3 text-sm">Connect</Link>
                   ) : (
                     <RequestActivation feature={i.key} requested={requested.has(i.key)} />
                   )}

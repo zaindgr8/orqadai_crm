@@ -2,7 +2,7 @@
  * Connectors and modules shown on /integrations. "live" ones work today; "soon" ones show
  * Coming soon with a Request activation button that reaches Devmate in /admin.
  */
-export type IntegrationStatus = "live" | "soon";
+export type IntegrationStatus = "live" | "partial" | "soon";
 
 export type Integration = {
   key: string;
@@ -12,18 +12,21 @@ export type Integration = {
   summary: string;
   /** What works today while the native version is being built. */
   today?: string;
-  /** In-app link for live features. */
+  /** In-app link for live features, or the "works today" setup for partial ones. */
   href?: string;
+  /** Direct-connection screen (shown as "Connect") for portals waiting on partner approval. */
+  connect?: string;
 };
 
 export const INTEGRATIONS: Integration[] = [
-  { key: "lead_api", name: "Lead API", group: "Lead sources", status: "live", summary: "Send leads from any website form, landing page, Zapier, Make or n8n. Duplicates are merged and each lead is scored and assigned.", href: "/settings#lead-api" },
-  { key: "pf_leads", name: "Property Finder leads", group: "Lead sources", status: "soon", summary: "Leads from your Property Finder listings arrive in PropMate the moment they come in, with the listing reference.", today: "Forward Property Finder lead emails to Zapier or Make and post them to the Lead API." },
-  { key: "bayut_leads", name: "Bayut leads", group: "Lead sources", status: "soon", summary: "Calls, WhatsApp and email leads from Bayut, matched to the right listing and agent.", today: "Forward Bayut lead emails through Zapier or Make to the Lead API." },
-  { key: "dubizzle_leads", name: "Dubizzle leads", group: "Lead sources", status: "soon", summary: "Dubizzle property leads straight into PropMate.", today: "Forward Dubizzle lead emails through Zapier or Make to the Lead API." },
-  { key: "meta_leads", name: "Meta Lead Ads", group: "Lead sources", status: "soon", summary: "Facebook and Instagram lead form submissions arrive instantly, tagged with the campaign.", today: "Use Zapier's Facebook Lead Ads trigger with the Lead API." },
-  { key: "google_leads", name: "Google Ads lead forms", group: "Lead sources", status: "soon", summary: "Google Ads lead form extensions sent to PropMate with the campaign name.", today: "Use the lead form webhook in Google Ads pointed at Zapier, then the Lead API." },
-  { key: "gmail_leads", name: "Gmail lead capture", group: "Lead sources", status: "soon", summary: "PropMate reads portal enquiry emails in a shared inbox and creates leads automatically." },
+  { key: "lead_api", name: "PropMate API", group: "Lead sources", status: "live", summary: "One key to add leads from any website, Zapier, Make or n8n, and to read or change leads, tasks, listings, projects and reports from your own systems.", href: "/settings#api" },
+  { key: "lead_email", name: "Lead email address", group: "Lead sources", status: "live", summary: "Your company's own address. Send or forward Property Finder, Bayut, Dubizzle or any enquiry email to it and each one becomes a lead. No Zapier.", href: "/integrations/lead-email" },
+  { key: "webhooks", name: "Webhooks", group: "Lead sources", status: "live", summary: "A web address per source for website forms, landing pages, Make, n8n or Zapier. Any common field names work.", href: "/integrations/webhooks" },
+  { key: "pf_leads", name: "Property Finder leads", group: "Lead sources", status: "partial", summary: "Every Property Finder enquiry in PropMate with the listing reference. Direct connection is waiting on Property Finder's partner approval.", today: "Works now through your lead email address.", href: "/integrations/lead-email?portal=pf", connect: "/integrations/connect/property-finder" },
+  { key: "bayut_leads", name: "Bayut leads", group: "Lead sources", status: "partial", summary: "Bayut enquiries matched to the right listing and agent. Direct connection (with call and WhatsApp leads) is waiting on approval.", today: "Works now through your lead email address.", href: "/integrations/lead-email?portal=bayut", connect: "/integrations/connect/bayut-dubizzle" },
+  { key: "dubizzle_leads", name: "Dubizzle leads", group: "Lead sources", status: "partial", summary: "Dubizzle property enquiries straight into PropMate. Direct connection is waiting on approval.", today: "Works now through your lead email address.", href: "/integrations/lead-email?portal=dubizzle", connect: "/integrations/connect/bayut-dubizzle" },
+  { key: "google_leads", name: "Google Ads lead forms", group: "Lead sources", status: "live", summary: "Paste a URL and key into your Google Ads lead form. Leads arrive instantly with the campaign.", href: "/integrations/google-ads" },
+  { key: "meta_leads", name: "Meta Lead Ads", group: "Lead sources", status: "soon", summary: "Connect your Facebook Page and lead form submissions arrive instantly, tagged with the campaign. Waiting on Meta's app approval.", today: "Use a webhook with Zapier's or Make's Facebook Lead Ads trigger.", connect: "/integrations/connect/meta" },
   { key: "portal_publishing", name: "Publish listings to portals", group: "Portals and listings", status: "soon", summary: "Publish and update listings on Property Finder, Bayut and Dubizzle from PropMate with one XML feed." },
   { key: "microsites", name: "Property microsites", group: "Portals and listings", status: "soon", summary: "A branded page for each listing or project with photos, floor plans and location, ready to share on WhatsApp.", today: "Use the WhatsApp share text on each listing." },
   { key: "cloud_calling", name: "Cloud calling and call recording", group: "Calling and messaging", status: "soon", summary: "Call leads from PropMate with a UAE number, record calls and log them automatically.", today: "The Call button opens your phone's dialer. Log the call on the lead afterwards." },
