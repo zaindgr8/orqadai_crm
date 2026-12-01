@@ -1,4 +1,4 @@
-import type { LeadSource, LeadStatus, Priority, Purpose } from "@/server/db/schema";
+import type { LeadSource, LeadStatus, ListingStatus, LostReason, OrgStatus, Priority, ProjectStatus, Purpose, TaskType, UnitStatus } from "@/server/db/schema";
 
 export const SOURCE_LABELS: Record<LeadSource, string> = {
   property_finder: "Property Finder",
@@ -11,6 +11,80 @@ export const SOURCE_LABELS: Record<LeadSource, string> = {
   referral: "Referral",
   walk_in: "Walk-in",
   other: "Other",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  linkedin: "LinkedIn",
+  tiktok: "TikTok",
+  google_form: "Google Form",
+  qr_code: "QR code",
+  email: "Email",
+};
+
+/** Sources grouped the way managers think about them. */
+export const SOURCE_GROUPS: { label: string; sources: LeadSource[] }[] = [
+  { label: "Portals", sources: ["property_finder", "bayut", "dubizzle"] },
+  { label: "Ads and social", sources: ["meta", "facebook", "instagram", "google", "tiktok", "linkedin"] },
+  { label: "Direct", sources: ["website", "google_form", "whatsapp", "email", "qr_code", "referral", "walk_in", "other"] },
+];
+
+export const TASK_TYPE_LABELS: Record<TaskType, string> = {
+  call: "Call",
+  callback: "Call back",
+  meeting: "Meeting",
+  site_visit: "Site visit",
+  follow_up: "Follow-up",
+  other: "Other",
+};
+
+export const TASK_TYPE_STYLES: Record<TaskType, string> = {
+  call: "bg-coral-soft text-coral-dark",
+  callback: "bg-mint-soft text-brand-dark",
+  meeting: "bg-sand text-ink",
+  site_visit: "bg-brand text-white",
+  follow_up: "bg-slate-100 text-slate-600",
+  other: "bg-slate-100 text-slate-600",
+};
+
+export const LOST_REASON_LABELS: Record<LostReason, string> = {
+  not_interested: "Not interested",
+  dropped: "Dropped / no reply",
+  budget: "Budget too low",
+  bought_elsewhere: "Bought or rented elsewhere",
+  unreachable: "Wrong or unreachable number",
+  other: "Other",
+};
+
+export const ORG_STATUS_LABELS: Record<OrgStatus, string> = { pending: "Waiting for approval", active: "Active", suspended: "Suspended" };
+
+export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: "Draft",
+  live: "Live",
+  reserved: "Reserved",
+  sold: "Sold",
+  rented: "Rented",
+  archived: "Archived",
+};
+
+export const LISTING_STATUS_STYLES: Record<ListingStatus, string> = {
+  draft: "bg-sand text-ink",
+  live: "bg-mint-soft text-brand-dark",
+  reserved: "bg-amber-50 text-amber-800",
+  sold: "bg-ink text-white",
+  rented: "bg-ink text-white",
+  archived: "bg-slate-100 text-slate-500",
+};
+
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  off_plan: "Off-plan",
+  under_construction: "Under construction",
+  ready: "Ready",
+};
+
+export const UNIT_STATUS_LABELS: Record<UnitStatus, string> = { available: "Available", reserved: "Reserved", sold: "Sold" };
+export const UNIT_STATUS_STYLES: Record<UnitStatus, string> = {
+  available: "bg-mint-soft text-brand-dark",
+  reserved: "bg-amber-50 text-amber-800",
+  sold: "bg-ink text-white",
 };
 
 export const STATUS_LABELS: Record<LeadStatus, string> = {

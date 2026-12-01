@@ -28,6 +28,11 @@ async function main() {
       name: "Marina Heights Real Estate",
       slug: "marina-heights",
       apiKey: `pm_live_${randomBytes(18).toString("hex")}`,
+      status: "active",
+      seats: 10,
+      annualPrice: 10000,
+      approvedAt: new Date(),
+      accessUntil: new Date(Date.now() + 365 * 86_400_000),
     })
     .returning();
 
@@ -46,6 +51,8 @@ async function main() {
         orgId: org.id,
         passwordHash,
         brokerCardNo: p.role === "owner" ? null : `BRN-${48210 + i}`,
+        // Local demo only: the owner can also open /admin.
+        isPlatformAdmin: p.role === "owner",
       })),
     )
     .returning();
@@ -83,6 +90,61 @@ async function main() {
       .set({ status, firstResponseAt: new Date() })
       .where((await import("drizzle-orm")).eq(schema.leads.id, ids[i]));
   }
+
+  // Inventory: one project with units, and a few listings.
+  const [priya, daniel, omar] = [users[2], users[3], users[1]];
+  const [project] = await db
+    .insert(schema.projects)
+    .values({
+      orgId: org.id,
+      name: "Creek Vista Heights",
+      developer: "Emaar",
+      area: "Dubai Creek Harbour",
+      status: "off_plan",
+      handover: "Q4 2027",
+      paymentPlan: "60/40",
+      startingPrice: 1_450_000,
+      description: "Two towers with creek and skyline views. 5% booking, 4% DLD fee waived for launch buyers.",
+    })
+    .returning();
+  await db.insert(schema.units).values(
+    [
+      ["1204", "Apartment", 1, 780, 1_450_000, "available"],
+      ["1507", "Apartment", 2, 1_210, 2_150_000, "reserved"],
+      ["1802", "Apartment", 2, 1_240, 2_240_000, "available"],
+      ["2201", "Apartment", 3, 1_720, 3_350_000, "sold"],
+      ["3001", "Penthouse", 4, 3_900, 8_900_000, "available"],
+    ].map(([unitNo, unitType, bedrooms, sizeSqft, price, status]) => ({
+      orgId: org.id,
+      projectId: project.id,
+      unitNo: unitNo as string,
+      unitType: unitType as string,
+      bedrooms: bedrooms as number,
+      sizeSqft: sizeSqft as number,
+      price: price as number,
+      status: status as schema.UnitStatus,
+    })),
+  );
+  await db.insert(schema.listings).values([
+    { orgId: org.id, ref: "PM-1001", title: "Marina view 2-bed, high floor", purpose: "sale", status: "live", propertyType: "Apartment", area: "Dubai Marina", building: "Marina Gate 1", bedrooms: 2, bathrooms: 3, sizeSqft: 1_350, price: 2_300_000, permitNumber: "71234567", agentId: priya.id, description: "Full marina view, vacant on transfer, one parking." },
+    { orgId: org.id, ref: "PM-1002", title: "Signature villa on the fronds", purpose: "sale", status: "live", propertyType: "Villa", area: "Palm Jumeirah", building: "Frond G", bedrooms: 5, bathrooms: 6, sizeSqft: 7_100, price: 16_500_000, permitNumber: "71234568", agentId: daniel.id },
+    { orgId: org.id, ref: "PM-1003", title: "Downtown 2-bed with Burj view", purpose: "rent", status: "live", propertyType: "Apartment", area: "Downtown Dubai", building: "Burj Royale", bedrooms: 2, bathrooms: 2, sizeSqft: 1_100, price: 175_000, agentId: omar.id },
+    { orgId: org.id, ref: "PM-1004", title: "JVC 1-bed off-plan resale", purpose: "sale", status: "draft", propertyType: "Apartment", area: "JVC", bedrooms: 1, sizeSqft: 720, price: 880_000, agentId: priya.id },
+  ]);
+
+  // Upcoming site visits and meetings so the calendar has shape.
+  const hour = 3_600_000;
+  await db.insert(schema.tasks).values([
+    { orgId: org.id, leadId: ids[1], assignedToId: daniel.id, title: "Site visit: Palm villa", type: "site_visit", priority: "high", dueAt: new Date(Date.now() + 26 * hour) },
+    { orgId: org.id, leadId: ids[4], assignedToId: priya.id, title: "Meeting at office: Dubai Hills options", type: "meeting", priority: "medium", dueAt: new Date(Date.now() + 50 * hour) },
+    { orgId: org.id, leadId: ids[0], assignedToId: priya.id, title: "Site visit: Marina Gate 1", type: "site_visit", priority: "high", dueAt: new Date(Date.now() + 75 * hour) },
+    { orgId: org.id, leadId: ids[3], assignedToId: omar.id, title: "Call back about cheque plan", type: "callback", priority: "medium", dueAt: new Date(Date.now() + 5 * hour) },
+  ]);
+
+  const month = new Date(Date.now() + 4 * hour).toISOString().slice(0, 7);
+  await db.insert(schema.targets).values(
+    [omar, priya, daniel].map((u) => ({ orgId: org.id, userId: u.id, month, calls: 120, siteVisits: 12, deals: 2 })),
+  );
 
   console.log(`Seeded org "${org.name}" with ${users.length} users and ${leads.length} enquiries.`);
   console.log(`Login: owner@propmate.test / ${SEED_PASSWORD}`);

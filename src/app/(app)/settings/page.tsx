@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { asc, count, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { Initials, PageHeader } from "@/components/ui";
 import { toggleRoutingAction } from "../actions";
 import { TeamForm } from "./team-form";
+import { AiAssistant } from "./ai-assistant";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -23,6 +24,7 @@ export default async function SettingsPage() {
       role: schema.users.role,
       brokerCardNo: schema.users.brokerCardNo,
       receivesLeads: schema.users.receivesLeads,
+      isActive: schema.users.isActive,
       open: count(schema.leads.id),
     })
     .from(schema.users)
@@ -30,6 +32,12 @@ export default async function SettingsPage() {
     .where(eq(schema.users.orgId, session.org.id))
     .groupBy(schema.users.id)
     .orderBy(asc(schema.users.name));
+
+  const tokens = await db
+    .select({ id: schema.apiTokens.id, name: schema.apiTokens.name, prefix: schema.apiTokens.prefix, lastUsedAt: schema.apiTokens.lastUsedAt, createdAt: schema.apiTokens.createdAt })
+    .from(schema.apiTokens)
+    .where(and(eq(schema.apiTokens.userId, session.user.id), isNull(schema.apiTokens.revokedAt)))
+    .orderBy(desc(schema.apiTokens.createdAt));
 
   const example = `curl -X POST ${origin}/api/v1/leads \\
   -H "x-api-key: ${manager ? session.org.apiKey : "<your API key>"}" \\
@@ -39,6 +47,21 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" subtitle={session.org.name} />
+      <section className="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+          <p className="eyebrow">Your plan</p>
+          <p className="mt-1 font-display text-xl font-bold">
+            {team.filter((m) => m.isActive).length} of {session.org.seats} users in use
+          </p>
+          <p className="text-sm text-slate-500">
+            {session.org.accessUntil
+              ? `Renews on ${session.org.accessUntil.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dubai" })}`
+              : "No end date"}
+            {" · Every feature included"}
+          </p>
+        </div>
+        <p className="max-w-xs text-sm text-slate-500">Need more users or want to renew? Contact Devmate Solutions and we&apos;ll update your plan the same day.</p>
+      </section>
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card p-5">
           <h2 className="font-semibold">Team</h2>
@@ -89,6 +112,23 @@ export default async function SettingsPage() {
           <pre className="overflow-x-auto rounded-lg bg-ink p-3 font-mono text-xs text-white/90">{example}</pre>
         </section>
       </div>
+
+      <section className="card mt-6 p-5">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="eyebrow">New</p>
+            <h2 className="font-semibold">AI assistant (PropMate MCP)</h2>
+            <p className="max-w-2xl text-xs text-slate-500">
+              Connect Claude, Cursor or any MCP-compatible assistant to PropMate. Ask about your leads, tasks and reports in plain English, and let it log calls,
+              book site visits and update statuses for you. It sees exactly what you can see in PropMate.
+            </p>
+          </div>
+        </div>
+        <AiAssistant
+          endpoint={`${origin}/api/mcp`}
+          tokens={tokens.map((t) => ({ ...t, lastUsedAt: t.lastUsedAt?.toISOString() ?? null, createdAt: t.createdAt.toISOString() }))}
+        />
+      </section>
     </>
   );
 }

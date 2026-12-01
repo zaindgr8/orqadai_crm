@@ -3,7 +3,7 @@ import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
-import { nowMs, PRIORITY_STYLES, timeAgo } from "@/lib/labels";
+import { nowMs, PRIORITY_STYLES, TASK_TYPE_LABELS, TASK_TYPE_STYLES, timeAgo } from "@/lib/labels";
 import { PageHeader } from "@/components/ui";
 import { toggleTaskAction } from "../actions";
 
@@ -42,12 +42,15 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
         title="Tasks"
         subtitle={`${rows.length} open follow-ups`}
         actions={
-          canManage(session.user.role) ? (
-            <div className="flex rounded-lg border border-line bg-white p-1 text-sm">
-              <Link href="/tasks" className={`rounded-md px-3 py-1 ${!showAll ? "bg-ink text-white" : ""}`}>Mine</Link>
-              <Link href="/tasks?scope=team" className={`rounded-md px-3 py-1 ${showAll ? "bg-ink text-white" : ""}`}>Team</Link>
-            </div>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            <Link href="/calendar" className="btn-secondary">Calendar view</Link>
+            {canManage(session.user.role) && (
+              <div className="flex rounded-lg border border-line bg-white p-1 text-sm">
+                <Link href="/tasks" className={`rounded-md px-3 py-1 ${!showAll ? "bg-ink text-white" : ""}`}>Mine</Link>
+                <Link href="/tasks?scope=team" className={`rounded-md px-3 py-1 ${showAll ? "bg-ink text-white" : ""}`}>Team</Link>
+              </div>
+            )}
+          </div>
         }
       />
       <div className="space-y-6">
@@ -73,6 +76,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
                       {showAll && agentName ? ` · ${agentName}` : ""} · due {timeAgo(task.dueAt)}
                     </p>
                   </div>
+                  <span className={`hidden rounded px-2 py-0.5 text-xs sm:inline ${TASK_TYPE_STYLES[task.type]}`}>{TASK_TYPE_LABELS[task.type]}</span>
                   <span className={`rounded px-2 py-0.5 text-xs ${PRIORITY_STYLES[task.priority]}`}>{task.priority}</span>
                 </li>
               ))}

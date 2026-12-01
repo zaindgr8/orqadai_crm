@@ -15,6 +15,20 @@
       "when": 1796050099201,
       "tag": "0001_lock_down_data_api",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796121701058,
+      "tag": "0002_platform_and_modules",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796124395746,
+      "tag": "0003_mcp_tokens",
+      "breakpoints": true
     }
   ]
 }

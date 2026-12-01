@@ -157,6 +157,23 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         ))}
       </section>
 
+      {/* Coming up in the next 7 days */}
+      <section className="grid grid-cols-3 gap-3">
+        {[
+          { label: "Site visits", n: d.taskSnapshot.siteVisits, icon: "pin" as const },
+          { label: "Meetings", n: d.taskSnapshot.meetings, icon: "leads" as const },
+          { label: "Call-backs", n: d.taskSnapshot.callbacks, icon: "phone" as const },
+        ].map((x) => (
+          <Link key={x.label} href="/calendar" className="card flex items-center gap-3 p-4 transition hover:border-brand">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sand text-ink"><Icon name={x.icon} /></span>
+            <span className="min-w-0">
+              <span className="block font-display text-xl font-bold tabular-nums">{x.n}</span>
+              <span className="block truncate text-xs text-slate-500">{x.label} · next 7 days</span>
+            </span>
+          </Link>
+        ))}
+      </section>
+
       {/* Today: what to work on */}
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Hottest leads" subtitle="Call these first" icon="flame" className="xl:col-span-2">

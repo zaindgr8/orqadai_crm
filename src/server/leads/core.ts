@@ -60,6 +60,13 @@ const SOURCE_WEIGHT: Record<LeadSource, number> = {
   google: 14,
   meta: 10,
   other: 8,
+  google_form: 16,
+  email: 16,
+  qr_code: 14,
+  linkedin: 12,
+  facebook: 10,
+  instagram: 10,
+  tiktok: 8,
 };
 
 /**
@@ -140,6 +147,16 @@ export async function ingestLead(
           .update(schema.leads)
           .set({ lastActivityAt: new Date(), updatedAt: new Date() })
           .where(eq(schema.leads.id, existing.id));
+        if (existing.assignedToId) {
+          await tx.insert(schema.notifications).values({
+            orgId,
+            userId: existing.assignedToId,
+            type: "new_lead",
+            leadId: existing.id,
+            title: `Repeat enquiry from ${SOURCE_LABELS[input.source ?? "other"]}: ${input.name.trim()}`,
+            body: "Your lead is asking again. A good moment to call.",
+          });
+        }
         return { leadId: existing.id, duplicate: true, assignedToId: existing.assignedToId };
       }
     }
@@ -195,8 +212,18 @@ export async function ingestLead(
         leadId: lead.id,
         assignedToId,
         title: `Call ${input.name.trim()} · new ${SOURCE_LABELS[input.source ?? "other"]} lead`,
+        type: "call",
         dueAt: new Date(Date.now() + 15 * 60 * 1000),
         priority: "high",
+      });
+      // Tell the agent right away (shown in the notifications bell).
+      await tx.insert(schema.notifications).values({
+        orgId,
+        userId: assignedToId,
+        type: "new_lead",
+        leadId: lead.id,
+        title: `New lead from ${SOURCE_LABELS[input.source ?? "other"]}: ${input.name.trim()}`,
+        body: [input.bedrooms != null ? `${input.bedrooms}-bed` : null, input.propertyType, input.area].filter(Boolean).join(", ") || "Call within 15 minutes",
       });
     }
 

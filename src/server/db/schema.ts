@@ -1,5 +1,7 @@
 import {
   boolean,
+  date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -7,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -25,6 +28,13 @@ export const leadSourceEnum = pgEnum("lead_source", [
   "referral",
   "walk_in",
   "other",
+  "facebook",
+  "instagram",
+  "linkedin",
+  "tiktok",
+  "google_form",
+  "qr_code",
+  "email",
 ]);
 
 export const leadStatusEnum = pgEnum("lead_status", [
@@ -53,6 +63,27 @@ export const activityTypeEnum = pgEnum("activity_type", [
 
 export const priorityEnum = pgEnum("priority", ["high", "medium", "low"]);
 
+/** Company access, controlled from /admin by Devmate. */
+export const orgStatusEnum = pgEnum("org_status", ["pending", "active", "suspended"]);
+
+export const taskTypeEnum = pgEnum("task_type", ["call", "callback", "meeting", "site_visit", "follow_up", "other"]);
+
+export const lostReasonEnum = pgEnum("lost_reason", [
+  "not_interested",
+  "dropped",
+  "budget",
+  "bought_elsewhere",
+  "unreachable",
+  "other",
+]);
+
+export const notificationTypeEnum = pgEnum("notification_type", ["new_lead", "assigned", "task_due", "system"]);
+
+export const listingPurposeEnum = pgEnum("listing_purpose", ["sale", "rent"]);
+export const listingStatusEnum = pgEnum("listing_status", ["draft", "live", "reserved", "sold", "rented", "archived"]);
+export const projectStatusEnum = pgEnum("project_status", ["off_plan", "under_construction", "ready"]);
+export const unitStatusEnum = pgEnum("unit_status", ["available", "reserved", "sold"]);
+
 // ---------- Tables ----------
 
 const timestamps = {
@@ -68,6 +99,16 @@ export const organizations = pgTable("organizations", {
   apiKey: text("api_key").notNull().unique(),
   country: text("country").notNull().default("AE"),
   currency: text("currency").notNull().default("AED"),
+  /** New companies wait for Devmate to approve them in /admin. */
+  status: orgStatusEnum("status").notNull().default("pending"),
+  /** Paid user seats (owner included). */
+  seats: integer("seats").notNull().default(10),
+  /** Access ends after this date (null = no end date). */
+  accessUntil: timestamp("access_until", { withTimezone: true }),
+  /** Amount agreed per year, in AED (record only; payment happens outside PropMate). */
+  annualPrice: integer("annual_price"),
+  adminNote: text("admin_note"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
   ...timestamps,
 });
 
@@ -89,6 +130,8 @@ export const users = pgTable(
     /** Whether this user takes part in automatic lead assignment. */
     receivesLeads: boolean("receives_leads").notNull().default(true),
     lastAssignedAt: timestamp("last_assigned_at", { withTimezone: true }),
+    /** Devmate staff who can open /admin. */
+    isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
     ...timestamps,
   },
   (t) => [index("users_org_idx").on(t.orgId)],
@@ -117,6 +160,8 @@ export const leads = pgTable(
     /** Portal listing reference or campaign id the enquiry came from. */
     externalRef: text("external_ref"),
     score: integer("score").notNull().default(0),
+    /** Why a lead was lost (set when status becomes "lost"). */
+    lostReason: lostReasonEnum("lost_reason"),
     assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
     firstResponseAt: timestamp("first_response_at", { withTimezone: true }),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
@@ -159,6 +204,7 @@ export const tasks = pgTable(
     leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
     assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
     title: text("title").notNull(),
+    type: taskTypeEnum("type").notNull().default("follow_up"),
     dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
     priority: priorityEnum("priority").notNull().default("medium"),
     done: boolean("done").notNull().default(false),
@@ -166,6 +212,164 @@ export const tasks = pgTable(
     ...timestamps,
   },
   (t) => [index("tasks_org_assignee_idx").on(t.orgId, t.assignedToId, t.done)],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: notificationTypeEnum("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("notifications_user_idx").on(t.userId, t.readAt, t.createdAt)],
+);
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    developer: text("developer"),
+    area: text("area"),
+    status: projectStatusEnum("status").notNull().default("off_plan"),
+    /** Free text such as "Q4 2027". */
+    handover: text("handover"),
+    paymentPlan: text("payment_plan"),
+    startingPrice: integer("starting_price"),
+    description: text("description"),
+    ...timestamps,
+  },
+  (t) => [index("projects_org_idx").on(t.orgId)],
+);
+
+export const units = pgTable(
+  "units",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    unitNo: text("unit_no").notNull(),
+    unitType: text("unit_type"),
+    bedrooms: integer("bedrooms"),
+    sizeSqft: integer("size_sqft"),
+    price: integer("price"),
+    status: unitStatusEnum("status").notNull().default("available"),
+    ...timestamps,
+  },
+  (t) => [index("units_project_idx").on(t.projectId)],
+);
+
+export const listings = pgTable(
+  "listings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Short reference shown to agents and portals, e.g. PM-1042. */
+    ref: text("ref").notNull(),
+    title: text("title").notNull(),
+    purpose: listingPurposeEnum("purpose").notNull().default("sale"),
+    status: listingStatusEnum("status").notNull().default("draft"),
+    propertyType: text("property_type"),
+    area: text("area"),
+    building: text("building"),
+    bedrooms: integer("bedrooms"),
+    bathrooms: integer("bathrooms"),
+    sizeSqft: integer("size_sqft"),
+    price: integer("price"),
+    /** DLD / Trakheesi advertising permit number. */
+    permitNumber: text("permit_number"),
+    description: text("description"),
+    agentId: uuid("agent_id").references(() => users.id, { onDelete: "set null" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    ...timestamps,
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("listings_org_status_idx").on(t.orgId, t.status), uniqueIndex("listings_org_ref_idx").on(t.orgId, t.ref)],
+);
+
+/** Monthly goals per agent. */
+export const targets = pgTable(
+  "targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Month as YYYY-MM. */
+    month: text("month").notNull(),
+    calls: integer("calls").notNull().default(0),
+    siteVisits: integer("site_visits").notNull().default(0),
+    deals: integer("deals").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("targets_user_month_idx").on(t.userId, t.month)],
+);
+
+/** Daily check-in / check-out for office and field teams. */
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Dubai calendar day. */
+    workDate: date("work_date").notNull(),
+    checkInAt: timestamp("check_in_at", { withTimezone: true }).notNull().defaultNow(),
+    checkOutAt: timestamp("check_out_at", { withTimezone: true }),
+    lat: doublePrecision("lat"),
+    lng: doublePrecision("lng"),
+    note: text("note"),
+  },
+  (t) => [uniqueIndex("attendance_user_day_idx").on(t.userId, t.workDate)],
+);
+
+/** Personal access tokens for the PropMate MCP server (AI assistants). Only a hash is stored. */
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** SHA-256 of the token. The token itself is shown once and never stored. */
+    tokenHash: text("token_hash").notNull().unique(),
+    /** First characters, so people can tell their tokens apart. */
+    prefix: text("prefix").notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("api_tokens_user_idx").on(t.userId)],
 );
 
 export type Organization = typeof organizations.$inferSelect;
@@ -177,3 +381,11 @@ export type LeadSource = (typeof leadSourceEnum.enumValues)[number];
 export type LeadStatus = (typeof leadStatusEnum.enumValues)[number];
 export type Purpose = (typeof purposeEnum.enumValues)[number];
 export type Priority = (typeof priorityEnum.enumValues)[number];
+export type TaskType = (typeof taskTypeEnum.enumValues)[number];
+export type LostReason = (typeof lostReasonEnum.enumValues)[number];
+export type OrgStatus = (typeof orgStatusEnum.enumValues)[number];
+export type Listing = typeof listings.$inferSelect;
+export type ListingStatus = (typeof listingStatusEnum.enumValues)[number];
+export type Project = typeof projects.$inferSelect;
+export type ProjectStatus = (typeof projectStatusEnum.enumValues)[number];
+export type UnitStatus = (typeof unitStatusEnum.enumValues)[number];

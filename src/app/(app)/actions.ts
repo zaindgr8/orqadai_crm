@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/server/db";
 import { canManage, destroySession, requireUser } from "@/server/auth";
@@ -65,13 +65,16 @@ export async function updateLeadStatusAction(leadId: string, formData: FormData)
   const lead = await getAccessibleLead(session, leadId);
   if (!lead) return;
   const status = z.enum(schema.leadStatusEnum.enumValues).parse(formData.get("status"));
-  if (status === lead.status) return;
+  const lostReason =
+    status === "lost" ? (z.enum(schema.lostReasonEnum.enumValues).safeParse(formData.get("lostReason")).data ?? "other") : null;
+  if (status === lead.status && lostReason === lead.lostReason) return;
 
   await db.transaction(async (tx) => {
     await tx
       .update(schema.leads)
       .set({
         status,
+        lostReason,
         updatedAt: new Date(),
         lastActivityAt: new Date(),
         firstResponseAt: lead.firstResponseAt ?? (status !== "new" ? new Date() : null),
@@ -82,7 +85,7 @@ export async function updateLeadStatusAction(leadId: string, formData: FormData)
       leadId: lead.id,
       userId: session.user.id,
       type: "status_change",
-      meta: { from: lead.status, to: status },
+      meta: { from: lead.status, to: status, ...(lostReason ? { lostReason } : {}) },
     });
   });
   revalidatePath(`/leads/${leadId}`);
@@ -148,12 +151,23 @@ export async function reassignLeadAction(leadId: string, formData: FormData) {
       type: "assignment",
       meta: { fromUserId: lead.assignedToId, toUserId: agent.id, auto: false },
     });
+    if (agent.id !== session.user.id) {
+      await tx.insert(schema.notifications).values({
+        orgId: session.org.id,
+        userId: agent.id,
+        type: "assigned",
+        leadId: lead.id,
+        title: `${session.user.name} assigned you ${lead.name}`,
+        body: lead.area ? `Looking in ${lead.area}` : null,
+      });
+    }
   });
   revalidatePath(`/leads/${leadId}`);
 }
 
 const TaskForm = z.object({
   title: z.string().trim().min(1).max(300),
+  type: z.enum(schema.taskTypeEnum.enumValues).default("follow_up"),
   dueAt: z.string().min(1),
   priority: z.enum(schema.priorityEnum.enumValues),
 });
@@ -172,11 +186,13 @@ export async function addTaskAction(leadId: string, formData: FormData) {
     leadId: lead.id,
     assignedToId: lead.assignedToId ?? session.user.id,
     title: parsed.data.title,
+    type: parsed.data.type,
     dueAt,
     priority: parsed.data.priority,
   });
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/tasks");
+  revalidatePath("/calendar");
 }
 
 export async function toggleTaskAction(taskId: string) {
@@ -223,6 +239,14 @@ export async function addTeamMemberAction(_: FormState, formData: FormData): Pro
     .limit(1);
   if (taken) return { error: "Someone with this email already has a PropMate account." };
 
+  const [{ n: activeUsers }] = await db
+    .select({ n: count() })
+    .from(schema.users)
+    .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true)));
+  if (activeUsers >= session.org.seats) {
+    return { error: `Your plan has ${session.org.seats} users and all are in use. Contact Devmate Solutions to add more.` };
+  }
+
   const bcrypt = (await import("bcryptjs")).default;
   await db.insert(schema.users).values({
     orgId: session.org.id,
@@ -247,4 +271,14 @@ export async function toggleRoutingAction(userId: string) {
   if (!member) return;
   await db.update(schema.users).set({ receivesLeads: !member.receivesLeads }).where(eq(schema.users.id, member.id));
   revalidatePath("/settings");
+}
+
+/** Mark every notification for me as read. */
+export async function markNotificationsReadAction() {
+  const session = await requireUser();
+  await db
+    .update(schema.notifications)
+    .set({ readAt: new Date() })
+    .where(and(eq(schema.notifications.userId, session.user.id), isNull(schema.notifications.readAt)));
+  revalidatePath("/notifications");
 }

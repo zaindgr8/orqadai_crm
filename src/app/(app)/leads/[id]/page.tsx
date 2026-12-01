@@ -12,10 +12,14 @@ import {
   PRIORITY_STYLES,
   PURPOSE_LABELS,
   SOURCE_LABELS,
+  LOST_REASON_LABELS,
   STATUS_LABELS,
+  TASK_TYPE_LABELS,
+  TASK_TYPE_STYLES,
   timeAgo,
 } from "@/lib/labels";
 import { Initials, ScoreBadge, StatusBadge } from "@/components/ui";
+import { StatusForm } from "./status-form";
 import {
   addActivityAction,
   addTaskAction,
@@ -80,7 +84,10 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
       case "assignment":
         return `${m.auto ? "Auto-assigned" : "Reassigned"} to ${nameOf(m.toUserId)}`;
       case "status_change":
-        return `Status: ${STATUS_LABELS[m.from as schema.LeadStatus]} → ${STATUS_LABELS[m.to as schema.LeadStatus]}`;
+        if (m.from === m.to && m.lostReason) return `Lost reason: ${LOST_REASON_LABELS[m.lostReason as schema.LostReason]}`;
+        return `Status: ${STATUS_LABELS[m.from as schema.LeadStatus]} → ${STATUS_LABELS[m.to as schema.LeadStatus]}${
+          m.lostReason ? ` (${LOST_REASON_LABELS[m.lostReason as schema.LostReason]})` : ""
+        }`;
       case "call":
         return "Call logged";
       case "whatsapp":
@@ -88,7 +95,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
       case "email":
         return "Email logged";
       case "viewing":
-        return "Viewing logged";
+        return "Site visit logged";
       default:
         return "Note";
     }
@@ -109,6 +116,9 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{lead.name}</h1>
             <StatusBadge status={lead.status} />
+            {lead.status === "lost" && lead.lostReason && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{LOST_REASON_LABELS[lead.lostReason]}</span>
+            )}
             <ScoreBadge score={lead.score} />
           </div>
           <p className="mt-1 text-sm text-slate-500">
@@ -137,7 +147,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
                   <label key={t} className="cursor-pointer">
                     <input type="radio" name="type" value={t} defaultChecked={i === 0} className="peer sr-only" />
                     <span className="inline-block rounded-full border border-line px-3 py-1 text-xs capitalize peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white">
-                      {t === "whatsapp" ? "WhatsApp" : t}
+                      {t === "whatsapp" ? "WhatsApp" : t === "viewing" ? "Site visit" : t}
                     </span>
                   </label>
                 ))}
@@ -172,15 +182,12 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
 
         <div className="min-w-0 space-y-6">
           <section className="card space-y-4 p-5">
-            <form action={updateLeadStatusAction.bind(null, lead.id)} className="flex items-end gap-2">
-              <div className="flex-1">
-                <label className="label" htmlFor="status">Status</label>
-                <select key={lead.status} id="status" name="status" defaultValue={lead.status} className="input">
-                  {schema.leadStatusEnum.enumValues.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-                </select>
-              </div>
-              <button className="btn-secondary">Update</button>
-            </form>
+            <StatusForm
+              key={`${lead.status}-${lead.lostReason ?? ""}`}
+              action={updateLeadStatusAction.bind(null, lead.id)}
+              status={lead.status}
+              lostReason={lead.lostReason}
+            />
 
             {manager ? (
               <form action={reassignLeadAction.bind(null, lead.id)} className="flex items-end gap-2">
@@ -218,7 +225,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
           </section>
 
           <section className="card p-5">
-            <h2 className="mb-3 font-semibold">Follow-ups</h2>
+            <h2 className="mb-3 font-semibold">Follow-ups and visits</h2>
             <ul className="space-y-2">
               {leadTasks.map((t) => (
                 <li key={t.id} className="flex items-start gap-2">
@@ -231,6 +238,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
                   <div className="min-w-0 text-sm">
                     <p className={t.done ? "text-slate-400 line-through" : ""}>{t.title}</p>
                     <p className="text-xs text-slate-500">
+                      <span className={`mr-1 rounded px-1 ${TASK_TYPE_STYLES[t.type]}`}>{TASK_TYPE_LABELS[t.type]}</span>
                       <span className={`mr-1 rounded px-1 ${PRIORITY_STYLES[t.priority]}`}>{t.priority}</span>
                       due {timeAgo(t.dueAt)}
                     </p>
@@ -240,7 +248,12 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
               {leadTasks.length === 0 && <li className="text-sm text-slate-500">No follow-ups yet.</li>}
             </ul>
             <form action={addTaskAction.bind(null, lead.id)} className="mt-4 space-y-2 border-t border-line pt-4">
-              <input name="title" required placeholder="e.g. Send Marina 2BR options" className="input" />
+              <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
+                <select name="type" defaultValue="callback" className="input" aria-label="Type">
+                  {schema.taskTypeEnum.enumValues.map((t) => <option key={t} value={t}>{TASK_TYPE_LABELS[t]}</option>)}
+                </select>
+                <input name="title" required placeholder="e.g. Show Marina 2-beds" className="input min-w-0" />
+              </div>
               <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
                 <input name="dueAt" type="datetime-local" defaultValue={defaultDue} required className="input min-w-0" />
                 <select name="priority" defaultValue="medium" className="input">
@@ -249,7 +262,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
                   <option value="low">Low</option>
                 </select>
               </div>
-              <button className="btn-secondary w-full">Add follow-up</button>
+              <button className="btn-secondary w-full">Schedule</button>
             </form>
           </section>
         </div>

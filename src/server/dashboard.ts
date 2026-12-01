@@ -116,6 +116,9 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
       .select({
         overdue: sql<number>`count(*) filter (where ${schema.tasks.dueAt} < ${ts(now)})`.mapWith(Number),
         dueToday: sql<number>`count(*) filter (where ${schema.tasks.dueAt} >= ${ts(now)} and ${schema.tasks.dueAt} < ${ts(endOfToday)})`.mapWith(Number),
+        siteVisits: sql<number>`count(*) filter (where ${schema.tasks.type} = 'site_visit' and ${schema.tasks.dueAt} >= ${ts(now)} and ${schema.tasks.dueAt} < ${ts(new Date(opts.now + 7 * DAY))})`.mapWith(Number),
+        meetings: sql<number>`count(*) filter (where ${schema.tasks.type} = 'meeting' and ${schema.tasks.dueAt} >= ${ts(now)} and ${schema.tasks.dueAt} < ${ts(new Date(opts.now + 7 * DAY))})`.mapWith(Number),
+        callbacks: sql<number>`count(*) filter (where ${schema.tasks.type} in ('callback','call') and ${schema.tasks.dueAt} >= ${ts(now)} and ${schema.tasks.dueAt} < ${ts(new Date(opts.now + 7 * DAY))})`.mapWith(Number),
       })
       .from(schema.tasks)
       .where(and(taskScope, eq(schema.tasks.done, false))),
@@ -166,8 +169,8 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
             contacted: sql<number>`count(${L.id}) filter (where ${L.firstResponseAt} is not null)`.mapWith(Number),
             won: sql<number>`count(${L.id}) filter (where ${L.status} = 'won')`.mapWith(Number),
             avgResponse: sql<number | null>`avg(${responseSecs})`.mapWith((v) => (v == null ? null : Number(v))),
-            visits: sql<number>`(select count(*) from ${schema.activities} a where a.user_id = ${schema.users.id} and a.type = 'viewing' and a.created_at >= ${ts(start)})`.mapWith(Number),
-            pending: sql<number>`(select count(*) from ${schema.tasks} t where t.assigned_to_id = ${schema.users.id} and t.done = false)`.mapWith(Number),
+            visits: sql<number>`(select count(*) from ${schema.activities} a where a.user_id = users.id and a.type = 'viewing' and a.created_at >= ${ts(start)})`.mapWith(Number),
+            pending: sql<number>`(select count(*) from ${schema.tasks} t where t.assigned_to_id = users.id and t.done = false)`.mapWith(Number),
           })
           .from(schema.users)
           .leftJoin(L, and(eq(L.assignedToId, schema.users.id), gte(L.createdAt, start)))

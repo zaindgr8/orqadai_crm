@@ -2,9 +2,8 @@
 
 import { useActionState } from "react";
 import { createLeadAction } from "../../actions";
-import { PURPOSE_LABELS, SOURCE_LABELS } from "@/lib/labels";
+import { PURPOSE_LABELS, SOURCE_GROUPS, SOURCE_LABELS } from "@/lib/labels";
 
-const SOURCES = Object.keys(SOURCE_LABELS) as (keyof typeof SOURCE_LABELS)[];
 const PURPOSES = Object.keys(PURPOSE_LABELS) as (keyof typeof PURPOSE_LABELS)[];
 const TYPES = ["Apartment", "Villa", "Townhouse", "Penthouse", "Studio", "Plot", "Office", "Retail"];
 
@@ -71,7 +70,11 @@ export function NewLeadForm({ agents, currency }: { agents: { id: string; name: 
         <div>
           <label className="label" htmlFor="source">Source</label>
           <select id="source" name="source" defaultValue="walk_in" className="input">
-            {SOURCES.map((s) => <option key={s} value={s}>{SOURCE_LABELS[s]}</option>)}
+            {SOURCE_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.sources.map((s) => <option key={s} value={s}>{SOURCE_LABELS[s]}</option>)}
+              </optgroup>
+            ))}
           </select>
         </div>
         {agents.length > 0 && (

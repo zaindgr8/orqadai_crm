@@ -64,5 +64,6 @@ export async function signupAction(_: { error?: string } | undefined, formData: 
   });
 
   await createSession(user.id, org.id);
-  redirect("/dashboard");
+  // New companies wait for Devmate to approve them (payment is arranged directly).
+  redirect("/pending");
 }

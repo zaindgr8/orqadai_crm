@@ -1,0 +1,134 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { desc, eq, sql } from "drizzle-orm";
+import { db, schema } from "@/server/db";
+import { requirePlatformAdmin } from "@/server/auth";
+import { formatMoney, nowMs, ORG_STATUS_LABELS } from "@/lib/labels";
+import { approveOrgAction, suspendOrgAction } from "./actions";
+import { fmtDate, StatusPill } from "./ui";
+
+export const metadata: Metadata = { title: "Admin · Companies" };
+
+const DAY = 86_400_000;
+
+export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
+  const session = await requirePlatformAdmin();
+  const sp = await searchParams;
+  const filter = typeof sp.status === "string" ? sp.status : "all";
+
+  const O = schema.organizations;
+  const rows = await db
+    .select({
+      org: O,
+      users: sql<number>`(select count(*) from ${schema.users} u where u.org_id = organizations.id and u.is_active)`.mapWith(Number),
+      leads: sql<number>`(select count(*) from ${schema.leads} l where l.org_id = organizations.id)`.mapWith(Number),
+      owner: sql<string | null>`(select u.email from ${schema.users} u where u.org_id = organizations.id and u.role = 'owner' order by u.created_at limit 1)`,
+    })
+    .from(O)
+    .where(filter === "all" ? undefined : eq(O.status, filter as schema.OrgStatus))
+    .orderBy(sql`case ${O.status} when 'pending' then 0 when 'active' then 1 else 2 end`, desc(O.createdAt));
+
+  const all = filter === "all" ? rows : await db.select({ status: O.status, seats: O.seats, annualPrice: O.annualPrice, accessUntil: O.accessUntil }).from(O);
+  const plain = all.map((r) => ("org" in r ? r.org : r));
+  const now = nowMs();
+  const active = plain.filter((o) => o.status === "active");
+  const stats = [
+    { label: "Active companies", value: String(active.length) },
+    { label: "Waiting for approval", value: String(plain.filter((o) => o.status === "pending").length), alert: true },
+    { label: "Paid seats", value: String(active.reduce((a, o) => a + o.seats, 0)) },
+    { label: "Yearly revenue", value: formatMoney(active.reduce((a, o) => a + (o.annualPrice ?? 0), 0)) },
+    { label: "Ending in 30 days", value: String(active.filter((o) => o.accessUntil && o.accessUntil.getTime() - now < 30 * DAY).length) },
+  ];
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Devmate admin</p>
+          <h1 className="mt-1 text-3xl font-bold">Companies</h1>
+          <p className="mt-1 text-sm text-slate-500">Approve companies after payment, set their seats and how long access lasts.</p>
+        </div>
+        <Link href="/admin/new" className="btn-primary h-10">+ New company</Link>
+      </div>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+        {stats.map((s) => (
+          <div key={s.label} className="card p-4">
+            <p className="text-xs text-slate-500">{s.label}</p>
+            <p className={`mt-1 font-display text-2xl font-bold ${s.alert && s.value !== "0" ? "text-coral-dark" : ""}`}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <nav className="mt-6 flex gap-1 text-sm">
+        {["all", "pending", "active", "suspended"].map((f) => (
+          <Link key={f} href={f === "all" ? "/admin" : `/admin?status=${f}`} className={`rounded-lg px-3 py-1.5 ${filter === f ? "bg-ink text-white" : "text-slate-600 hover:bg-white"}`}>
+            {f === "all" ? "All" : ORG_STATUS_LABELS[f as schema.OrgStatus]}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="card mt-3 overflow-x-auto">
+        <table className="w-full min-w-[820px] text-sm">
+          <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-slate-400">
+            <tr>
+              <th className="px-4 py-3 font-medium">Company</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Seats used</th>
+              <th className="px-4 py-3 font-medium">Access until</th>
+              <th className="px-4 py-3 font-medium">Price / year</th>
+              <th className="px-4 py-3 font-medium">Leads</th>
+              <th className="px-4 py-3 text-right font-medium">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map(({ org, users, leads, owner }) => {
+              const expired = org.accessUntil && org.accessUntil.getTime() < now;
+              const soon = org.accessUntil && !expired && org.accessUntil.getTime() - now < 30 * DAY;
+              return (
+                <tr key={org.id} className="hover:bg-canvas/60">
+                  <td className="px-4 py-3">
+                    <Link href={`/admin/${org.id}`} className="font-medium hover:text-brand">{org.name}</Link>
+                    <p className="text-xs text-slate-500">{owner ?? "No owner"}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusPill status={org.status} />
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">
+                    <span className={users > org.seats ? "font-semibold text-coral-dark" : ""}>{users}</span> / {org.seats}
+                  </td>
+                  <td className={`px-4 py-3 ${expired ? "font-semibold text-coral-dark" : soon ? "text-amber-700" : ""}`}>
+                    {org.accessUntil ? fmtDate(org.accessUntil) : "No end date"}
+                    {expired && " · ended"}
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">{org.annualPrice ? formatMoney(org.annualPrice) : "—"}</td>
+                  <td className="px-4 py-3 tabular-nums">{leads}</td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex justify-end gap-2">
+                      {org.status !== "active" && (
+                        <form action={approveOrgAction.bind(null, org.id)}>
+                          <button className="btn-primary h-8 px-3 text-xs">Approve</button>
+                        </form>
+                      )}
+                      {org.status === "active" && org.id !== session.org.id && (
+                        <form action={suspendOrgAction.bind(null, org.id)}>
+                          <button className="btn-secondary h-8 px-3 text-xs">Suspend</button>
+                        </form>
+                      )}
+                      <Link href={`/admin/${org.id}`} className="btn-secondary h-8 px-3 text-xs">Manage</Link>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-10 text-center text-slate-500">No companies here.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

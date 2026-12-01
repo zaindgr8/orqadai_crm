@@ -4,7 +4,8 @@ import { and, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { leadScope } from "@/server/leads/access";
-import { formatBudget, formatPhone, SOURCE_LABELS, STATUS_LABELS, timeAgo } from "@/lib/labels";
+import { formatBudget, formatPhone, SOURCE_GROUPS,
+  SOURCE_LABELS, STATUS_LABELS, timeAgo } from "@/lib/labels";
 import { Initials, PageHeader, ScoreBadge, StatusBadge } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Leads" };
@@ -74,8 +75,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
         </select>
         <select name="source" defaultValue={source ?? ""} className="input">
           <option value="">All sources</option>
-          {schema.leadSourceEnum.enumValues.map((s) => (
-            <option key={s} value={s}>{SOURCE_LABELS[s]}</option>
+          {SOURCE_GROUPS.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.sources.map((s) => <option key={s} value={s}>{SOURCE_LABELS[s]}</option>)}
+            </optgroup>
           ))}
         </select>
         {manager && (

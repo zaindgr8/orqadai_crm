@@ -18,6 +18,30 @@ See [BUILD_BLUEPRINT.md](BUILD_BLUEPRINT.md) for the product plan and [REA_STUDY
 - **Company sign-up and team management:** `/signup` for new workspaces; owners and managers add agents and switch lead routing on or off.
 - **Access control:** agents see only their own leads and tasks; managers and owners see everything.
 
+## Also built (Phase A–C and the admin panel)
+
+- **Admin panel (`/admin`, Devmate staff only):** approve or suspend companies, set paid seats, access end date and yearly price, create a company with its owner login in one step, give any email access, change passwords, turn users off.
+  - New sign-ups wait on `/pending` until approved. Suspended or expired companies are sent there too; their data is kept.
+  - Company owners can add agents only up to their seat limit.
+  - Make someone a platform admin by setting `users.is_platform_admin = true`.
+- **Lead sources:** portals (Property Finder, Bayut, Dubizzle), ads and social (Meta, Facebook, Instagram, Google, TikTok, LinkedIn), direct (website, Google Form, WhatsApp, email, QR code, referral, walk-in).
+- **Task types** (call, call back, meeting, site visit, follow-up) and a **Calendar** page.
+- **Lost reasons** when a lead is marked Lost.
+- **Notifications bell:** new leads, repeat enquiries and reassignments, checked every 30 seconds.
+- **Reports** (`/reports`): by agent, by source, status and lost reasons, with date/agent/source filters and CSV export.
+- **Listings:** draft → live → reserved → sold/rented → archived, Trakheesi permit warning, matching open leads, WhatsApp share text.
+- **Projects:** off-plan and ready projects with units (available / reserved / sold).
+- **Team** (`/team`): monthly targets per agent (calls, site visits, deals) with progress, and daily check-in/check-out with optional location.
+
+## PropMate MCP (AI assistant connector)
+
+`POST /api/mcp` is a Model Context Protocol server (Streamable HTTP, stateless JSON). Each user creates a personal token in **Settings → AI assistant** and connects Claude Desktop, Claude Code, Cursor or any MCP client with `Authorization: Bearer pm_pat_…`. Tokens are stored only as SHA-256 hashes and can be turned off any time.
+
+- **Ask:** `find_leads`, `get_lead`, `list_tasks`, `pipeline_summary`, `performance_report`, `find_listings`, `find_projects`, `list_team`
+- **Act:** `log_activity`, `schedule_task`, `complete_task`, `update_lead_status`, `assign_lead` (managers), `create_lead`
+- The assistant sees exactly what the user sees in PropMate (agents: own leads only).
+- Remote clients need PropMate on a public HTTPS address. Claude.ai web and ChatGPT connectors also need OAuth sign-in (not built yet).
+
 ## Stack
 
 Next.js 16 (App Router, server actions) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL 16 · Drizzle ORM · jose (signed session cookies) · bcrypt · zod.
@@ -84,7 +108,7 @@ The response is `201` for a new lead and `200` with `"duplicate": true` when the
 | `npm run lint` | ESLint |
 | `npm run db:generate` | Create a migration from schema changes |
 | `npm run db:migrate` | Apply migrations to the database |
-| `npm run db:seed` | Reset and load demo data (local database only) |
+| `npm run db:seed` | Reset and load demo data (local database only). The demo owner is also a platform admin. |
 
 ## Next up (Phase 1, remaining)
 

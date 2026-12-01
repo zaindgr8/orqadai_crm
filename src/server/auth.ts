@@ -60,9 +60,24 @@ export const getCurrentUser = cache(async () => {
   }
 });
 
+/** Whether a company may use PropMate right now (approved, not suspended, not expired). */
+export function orgHasAccess(org: schema.Organization, now = new Date()) {
+  return org.status === "active" && (!org.accessUntil || org.accessUntil > now);
+}
+
+/** Signed-in user of a company with access. Others go to /login or /pending. */
 export async function requireUser() {
   const session = await getCurrentUser();
   if (!session) redirect("/login");
+  if (!orgHasAccess(session.org) && !session.user.isPlatformAdmin) redirect("/pending");
+  return session;
+}
+
+/** Devmate staff only: the /admin panel. */
+export async function requirePlatformAdmin() {
+  const session = await getCurrentUser();
+  if (!session) redirect("/login");
+  if (!session.user.isPlatformAdmin) redirect("/dashboard");
   return session;
 }
 
