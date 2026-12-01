@@ -1,0 +1,396 @@
+<title>PropMate User Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: light theme only (requested). Sticky contents rail on wide screens, chip row on phones; one 720px reading column. */
+:root{
+  --ink:#0b1b2b; --teal:#0f766e; --teal-dark:#0b5f58; --mint:#5eead4; --mint-soft:#ccfbf1;
+  --sand:#f6f1e7; --coral:#f97362; --coral-soft:#fee7e2; --coral-dark:#b4321f;
+  --bg:#ffffff; --fg:#0b1b2b; --muted:#475569; --line:#e2e8f0; --chip:#eef2f4;
+  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --text:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--text);font-size:16px;line-height:1.65;margin:0}
+a{color:var(--teal)}
+h1,h2,h3,h4{font-family:var(--display);line-height:1.2;text-wrap:balance;margin:0;color:var(--ink)}
+h2{font-size:1.7rem}
+h3{font-size:1.15rem;margin-top:1.75rem}
+h4{font-size:1rem;margin-top:1.25rem}
+p{margin:.55rem 0}
+code,.path{font-family:var(--mono);font-size:.86em;background:var(--chip);border-radius:4px;padding:.05rem .35rem;color:var(--ink)}
+pre{font-family:var(--mono);font-size:.82rem;line-height:1.5;background:var(--ink);color:#e6f4f1;border-radius:10px;padding:1rem;overflow-x:auto;margin:.8rem 0}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+.eyebrow{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--teal)}
+.muted{color:var(--muted)}
+.small{font-size:.88rem;color:var(--muted)}
+
+.hero{background:var(--sand);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.5rem);padding-bottom:2.5rem;border-bottom:1px solid var(--line)}
+.hero-inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:.5rem;font-family:var(--display);font-weight:700;font-size:1.3rem;margin-bottom:1.5rem}
+.brand b{color:var(--teal)}
+.dot{width:.55rem;height:.55rem;border-radius:50%;background:var(--coral);display:inline-block}
+.hero h1{font-size:clamp(2rem,5vw,2.8rem);margin:.4rem 0 .8rem}
+.hero p{max-width:62ch;color:var(--muted)}
+.hero .meta{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.2rem}
+.hero .meta span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:.25rem .75rem;font-size:.82rem}
+
+.layout{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:1fr;gap:2rem}
+@media (min-width:960px){.layout{grid-template-columns:230px minmax(0,1fr);gap:3rem}}
+.toc{padding-block:1.25rem 0}
+.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
+.toc a{display:block;text-decoration:none;color:var(--fg);font-size:.86rem;border-radius:8px;padding:.3rem .65rem;background:var(--chip)}
+.toc a:hover,.toc a:focus-visible{background:var(--mint-soft);outline:none}
+@media (min-width:960px){
+  .toc{position:sticky;top:env(safe-area-inset-top,0px);align-self:start;max-height:100vh;overflow-y:auto;padding-block:2rem}
+  .toc ol{display:block}
+  .toc a{background:none;padding:.3rem .5rem}
+  .toc li+li{margin-top:.1rem}
+}
+main{min-width:0;max-width:760px;padding-bottom:4rem}
+section{padding-block:2.5rem;border-top:1px solid var(--line)}
+section:first-child{border-top:0;padding-top:2rem}
+.lede{font-size:1.04rem;color:var(--muted);max-width:65ch}
+
+ol.steps{list-style:none;counter-reset:s;margin:1rem 0;padding:0;display:grid;gap:.85rem}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.75rem}
+ol.steps>li::before{content:counter(s);width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;background:var(--mint-soft);color:var(--teal-dark);font-family:var(--display);font-weight:700;font-size:.9rem}
+ol.steps b{display:block}
+ol.steps p{margin:.1rem 0;color:var(--muted);font-size:.95rem}
+
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.9rem}
+th,td{text-align:left;vertical-align:top;padding:.6rem .75rem;border-bottom:1px solid var(--line)}
+th{background:var(--sand);font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+
+.pill{display:inline-block;font-size:.72rem;font-weight:600;border-radius:999px;padding:.08rem .55rem;white-space:nowrap;vertical-align:middle}
+.live{background:var(--mint-soft);color:var(--teal-dark)}
+.soon{background:var(--sand);color:var(--muted);border:1px solid var(--line)}
+
+.note{border-left:3px solid var(--teal);background:#f3faf9;padding:.8rem 1rem;border-radius:0 8px 8px 0;margin:1rem 0;font-size:.95rem}
+.note.warn{border-left-color:var(--coral);background:var(--coral-soft)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.9rem;margin:1rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;min-width:0}
+.card h4{margin:0 0 .25rem}
+.card p{margin:0;font-size:.92rem;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding-block:2rem 3rem;font-size:.85rem;color:var(--muted)}
+footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="brand"><span class="dot" aria-hidden="true"></span>Prop<b>Mate</b></div>
+    <p class="eyebrow">User guide · December 2026</p>
+    <h1>How to use PropMate, step by step</h1>
+    <p>Everything a Dubai brokerage needs to set up PropMate, work leads every day, connect Property Finder, Bayut, Dubizzle and ads, and use the AI assistant.</p>
+    <div class="meta"><span>propmate.devmatesolutions.com</span><span>For owners, managers and agents</span><span>Light print-friendly layout</span></div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="Contents">
+    <ol>
+      <li><a href="#start">1. First-day setup</a></li>
+      <li><a href="#daily">2. Agent's day</a></li>
+      <li><a href="#features">3. Every feature</a></li>
+      <li><a href="#ai">4. AI assistant</a></li>
+      <li><a href="#sources">5. Connect lead sources</a></li>
+      <li><a href="#portals">6. Property Finder, Bayut, Dubizzle</a></li>
+      <li><a href="#api-vs-native">7. Lead API vs native</a></li>
+      <li><a href="#soon">8. Coming soon</a></li>
+      <li><a href="#access">9. How we unlock the rest</a></li>
+      <li><a href="#reelly">10. Reelly key: who owns it</a></li>
+      <li><a href="#admin">11. For Devmate staff</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+<section id="start">
+  <p class="eyebrow">Owners</p>
+  <h2>1. First-day setup</h2>
+  <p class="lede">About 20 minutes. After this, new leads reach the right agent with a call reminder automatically.</p>
+  <ol class="steps">
+    <li><div><b>Get your login</b><p>Go to <span class="path">propmate.devmatesolutions.com/signup</span> and create your company. You'll see "waiting for approval" until Devmate switches you on after payment. Devmate can also create the account and send you the login.</p></div></li>
+    <li><div><b>Sign in</b><p><span class="path">/login</span> takes you to the Dashboard.</p></div></li>
+    <li><div><b>Add your team</b><p>Settings → Team → Add team member. Enter name, email, a temporary password, role (Manager or Agent) and RERA broker card number. Your plan card shows how many seats are used.</p></div></li>
+    <li><div><b>Choose who gets new leads</b><p>In Settings → Team, each person shows "Gets new leads" or "Not getting leads". Click to switch. New leads go to those agents in turn.</p></div></li>
+    <li><div><b>Connect your lead sources</b><p>Copy the API key in Settings → Lead intake API and follow <a href="#sources">section 5</a>. Devmate can do this for you.</p></div></li>
+    <li><div><b>Add your inventory</b><p>Listings → Add listing, and Projects → Add project, then its units.</p></div></li>
+    <li><div><b>Set monthly targets</b><p>Team → enter calls, site visits and deals for each agent → Save.</p></div></li>
+    <li><div><b>Turn on the AI assistant</b><p>Settings → AI assistant → add a Claude, ChatGPT, Gemini or Muse Spark key. See <a href="#ai">section 4</a>.</p></div></li>
+  </ol>
+</section>
+
+<section id="daily">
+  <p class="eyebrow">Agents</p>
+  <h2>2. An agent's day</h2>
+  <ol class="steps">
+    <li><div><b>Check in</b><p>Tap "Check in for today" at the bottom of the menu. Allow location if your company asks.</p></div></li>
+    <li><div><b>Do "Your next move"</b><p>The Dashboard shows the one lead to call now. A coral dot means new and not called yet. Every new lead has a "call within 15 minutes" task.</p></div></li>
+    <li><div><b>Call or WhatsApp</b><p>Open the lead → Call opens your phone's dialer; WhatsApp opens a chat. Then log what happened under Log activity → Save.</p></div></li>
+    <li><div><b>Move the status</b><p>New → Follow-up → Qualified → Site visit → Negotiating → Closed ✓ or Lost. Lost asks for a reason.</p></div></li>
+    <li><div><b>Book the next step</b><p>Under Follow-ups and visits pick Call back, Meeting or Site visit, set the date and time (Dubai time) → Schedule.</p></div></li>
+    <li><div><b>Send matching listings</b><p>Open a listing to see which of your leads match it, and copy the ready WhatsApp text.</p></div></li>
+    <li><div><b>Clear Tasks</b><p>Tasks shows Overdue, Today and Upcoming. Tick each one done.</p></div></li>
+    <li><div><b>Check out</b><p>Tap "Check out" when you finish.</p></div></li>
+  </ol>
+  <div class="note">Short on time? Open the AI assistant and type "Who should I call first?" or "Log a call with Ahmed: wants viewings Saturday".</div>
+</section>
+
+<section id="features">
+  <p class="eyebrow">Reference</p>
+  <h2>3. Every feature, one by one</h2>
+
+  <h3>Dashboard</h3>
+  <p>Today's numbers for you or the whole team: new leads, called back %, site visits, deals, time to first call and open deal value. "Needs attention" counts leads not called, leads with no follow-up in 3 days, overdue tasks and unassigned leads. Switch the period (Today, 7, 30, 90 days) and agent at the top.</p>
+
+  <h3>Leads</h3>
+  <ol class="steps">
+    <li><div><b>Find a lead</b><p>Search by name, phone, email or area. Filter by status, source and agent.</p></div></li>
+    <li><div><b>Add a lead</b><p>"Add lead" (top of the menu). Name plus phone or email is enough. Pick the source and an agent, or leave "Auto" for round-robin. If the phone or email already belongs to an open lead, PropMate adds the enquiry to that lead instead of making a duplicate.</p></div></li>
+    <li><div><b>Work a lead</b><p>The lead page shows the score (0–100), the full timeline, details, open follow-ups and matching listings. Managers can reassign it with Agent → Assign.</p></div></li>
+  </ol>
+  <p class="small">Agents see only their own leads. Owners and managers see everyone's.</p>
+
+  <h3>Tasks and Calendar</h3>
+  <p>Tasks lists follow-ups by Overdue, Today and Upcoming, for you or your team. Calendar shows the month in Dubai time with site visits, meetings and call-backs colour-coded. Switch Mine / Team at the top.</p>
+
+  <h3>Listings</h3>
+  <ol class="steps">
+    <li><div><b>Add a listing</b><p>Listings → Add listing. Title, sale or rent, type, area, building, beds, baths, size, price and the Trakheesi permit number.</p></div></li>
+    <li><div><b>Move it through statuses</b><p>Draft → Live → Reserved → Sold or Rented → Archived.</p></div></li>
+    <li><div><b>Use the matches</b><p>Each listing shows open leads whose area, beds and budget fit, so agents know who to call. Copy the WhatsApp text to share it.</p></div></li>
+  </ol>
+  <div class="note warn">Dubai rule: a listing with no Trakheesi permit number shows a warning. Don't advertise it on portals until it has one.</div>
+
+  <h3>Projects and units</h3>
+  <p>Owners and managers add off-plan and ready projects (developer, area, handover, payment plan, starting price), then units. Any agent can mark a unit Available, Reserved or Sold, so the whole team sees live availability.</p>
+
+  <h3>Reports</h3>
+  <p>Pick This month, Last 30 days, Last 90 days, This year or your own dates; filter by agent and source. See by agent (leads, called back, calls, site visits, closed, lost, average first call), by source (which portal brings deals), where leads are now and why leads were lost. "Download leads" gives an Excel-ready CSV.</p>
+
+  <h3>Team</h3>
+  <p>Who checked in today, and each agent's monthly targets with progress. Managers set targets here.</p>
+
+  <h3>Notifications</h3>
+  <p>The bell shows new leads, repeat enquiries and reassignments. It refreshes every 30 seconds.</p>
+
+  <h3>Integrations</h3>
+  <p>Shows what's working now and what's coming soon. On a coming-soon card, press <b>Request activation</b>. Devmate gets your request with your name and email and contacts you. "Contact support" at the bottom sends any other message.</p>
+
+  <h3>Settings</h3>
+  <p>Your plan (seats used, renewal date), team and lead routing, the lead API key, the AI assistant key, and tokens for outside AI apps.</p>
+</section>
+
+<section id="ai">
+  <p class="eyebrow">AI</p>
+  <h2>4. AI assistant</h2>
+  <p class="lede">Chat with PropMate in English or Arabic. It looks things up and does the work. It only sees what the person using it can see.</p>
+
+  <h3>Set it up (owner or manager)</h3>
+  <ol class="steps">
+    <li><div><b>Get an API key from one provider</b><p>Claude: console.anthropic.com · ChatGPT: platform.openai.com · Gemini: aistudio.google.com · Muse Spark: dev.meta.ai. Your company pays that provider for what you use.</p></div></li>
+    <li><div><b>Settings → AI assistant</b><p>Pick the provider, paste the key, press <b>Check key and load models</b>.</p></div></li>
+    <li><div><b>Pick a model and Save</b><p>Newest models are at the top. The key is stored encrypted; only its last 4 characters are shown.</p></div></li>
+    <li><div><b>Leave "act without asking" off</b><p>Then the assistant shows a <b>Confirm</b> card before it adds, changes or assigns anything. Only the owner can switch this on.</p></div></li>
+  </ol>
+
+  <h3>Use it (everyone)</h3>
+  <p>Press <b>Ask PropMate</b> at the bottom right of any screen, or open <b>AI assistant</b> in the menu for full screen with saved chats. On a lead, listing or project page the button says "Ask about this lead", and the assistant knows which one you mean.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Ask</th><th>Tell it to do</th></tr></thead>
+    <tbody>
+      <tr><td>Who should I call first today?</td><td>Log a call with Ahmed: wants viewings Saturday</td></tr>
+      <tr><td>Which leads have no follow-up in 3 days?</td><td>Book a site visit with this lead tomorrow at 4 pm</td></tr>
+      <tr><td>How did each agent do this month?</td><td>Add a lead: Sara, 050 123 4567, villa in Dubai Hills up to 6M</td></tr>
+      <tr><td>Which listings match this lead?</td><td>Mark this lead Lost, reason budget</td></tr>
+      <tr><td>What units are left in Creek Vista?</td><td>Add a listing: 2-bed in JVC, AED 1.1M, permit 71234</td></tr>
+      <tr><td>Show my overdue tasks</td><td>Write a WhatsApp to this lead about the new launch</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Use PropMate from outside AI apps</h3>
+  <p>Settings → Connect outside AI apps → Create token, then pick the app. Copy the snippet, which already includes your token.</p>
+  <ul>
+    <li><b>Claude Desktop:</b> Settings → Developer → Edit Config, paste, restart.</li>
+    <li><b>Claude Code:</b> run the one-line command in a terminal.</li>
+    <li><b>Cursor:</b> Settings → MCP → Add new server.</li>
+    <li><b>Meta Muse:</b> start a new chat and send the message from the Meta Muse tab. When Muse asks for the key, paste your token into its secure credential prompt, never into the chat. Then set the PropMate connector to "approval required" in Muse settings.</li>
+  </ul>
+  <p class="small">claude.ai in the browser and ChatGPT need a "sign in with PropMate" step that isn't built yet.</p>
+</section>
+
+<section id="sources">
+  <p class="eyebrow">Lead sources</p>
+  <h2>5. Connect lead sources</h2>
+  <p class="lede">Every source reaches PropMate through one address, the <b>Lead API</b>. Your website can call it directly. For other sources, an automation tool (Zapier, Make or n8n) passes each lead along.</p>
+
+  <h3>The Lead API in one minute</h3>
+  <p>Send a POST to <span class="path">https://propmate.devmatesolutions.com/api/v1/leads</span> with your key in the <code>x-api-key</code> header (Settings → Lead intake API).</p>
+<pre><code>{
+  "name": "Ahmed Khan",          // required
+  "phone": "050 123 4567",       // phone or email required
+  "email": "ahmed@example.com",
+  "source": "property_finder",   // see list below
+  "purpose": "buy",              // buy, rent, sell, let
+  "propertyType": "Apartment",
+  "area": "Dubai Marina",
+  "bedrooms": 2,
+  "budgetMax": 1800000,
+  "message": "Interested in PF-12345",
+  "externalRef": "PF-12345"      // portal listing or campaign reference
+}</code></pre>
+  <p class="small">Sources: property_finder, bayut, dubizzle, meta, facebook, instagram, google, tiktok, linkedin, website, google_form, whatsapp, email, qr_code, referral, walk_in, other. The reply is 201 for a new lead, or 200 with "duplicate": true when it was added to an existing lead.</p>
+
+  <h3>A. Your website form</h3>
+  <ol class="steps">
+    <li><div><b>Send the form to your own server</b><p>Never put the API key in the browser page. Have your website's backend (or a form tool's webhook) send the POST.</p></div></li>
+    <li><div><b>Map the fields</b><p>name, phone, email, message, plus <code>"source":"website"</code>.</p></div></li>
+    <li><div><b>Test</b><p>Submit the form once; the lead appears in Leads with a 15-minute call task.</p></div></li>
+  </ol>
+
+  <h3>B. Any tool with Zapier (same steps in Make or n8n)</h3>
+  <ol class="steps">
+    <li><div><b>Create a Zap</b><p>Trigger: the app the lead comes from (Facebook Lead Ads, Google Sheets, Typeform, Gmail, Email by Zapier…).</p></div></li>
+    <li><div><b>Action: Webhooks by Zapier → POST</b><p>URL: <span class="path">https://propmate.devmatesolutions.com/api/v1/leads</span> · Payload type: JSON · Header: <code>x-api-key</code> = your key.</p></div></li>
+    <li><div><b>Map the fields</b><p>name, phone, email, message, and a fixed <code>source</code> such as <code>meta</code>.</p></div></li>
+    <li><div><b>Test and turn on</b><p>Zapier shows the reply. 201 means the lead is in PropMate.</p></div></li>
+  </ol>
+
+  <h3>C. Meta (Facebook and Instagram) lead ads</h3>
+  <p>Zapier trigger "Facebook Lead Ads → New Lead" (pick your Page and form) → the webhook action above with <code>source</code> = <code>meta</code>, or <code>facebook</code> / <code>instagram</code> if you run separate forms.</p>
+
+  <h3>D. Google Ads lead forms</h3>
+  <p>Zapier trigger "Google Ads → New Lead Form Entry" → webhook with <code>source</code> = <code>google</code>. Put the campaign name in <code>externalRef</code>.</p>
+
+  <h3>E. TikTok and LinkedIn lead forms</h3>
+  <p>Zapier triggers "TikTok Lead Generation → New Lead" and "LinkedIn Lead Gen Forms → New Form Response" → webhook with <code>source</code> = <code>tiktok</code> or <code>linkedin</code>.</p>
+
+  <h3>F. Google Forms, QR codes and walk-ins</h3>
+  <p>Google Forms: link the form to a Google Sheet, then Zapier "Google Sheets → New Row" → webhook with <code>source</code> = <code>google_form</code>. QR codes: point the QR code at a short web form that posts with <code>source</code> = <code>qr_code</code>. Walk-ins and referrals: agents add them by hand with Add lead.</p>
+
+  <h3>G. Leads that arrive by email (portals, Gmail)</h3>
+  <ol class="steps">
+    <li><div><b>Get a Zapier mailbox</b><p>Create a Zap with "Email by Zapier → New Inbound Email". Zapier gives you an address like <span class="path">yourcompany@robot.zapier.com</span>.</p></div></li>
+    <li><div><b>Forward portal emails to it</b><p>In Gmail or Outlook, add a filter: from the portal's lead address → forward to the Zapier address.</p></div></li>
+    <li><div><b>Pull out the details</b><p>Add "Formatter → Text → Extract pattern", or Zapier's AI step, to get name, phone, email and the listing reference from the email body.</p></div></li>
+    <li><div><b>Send to PropMate</b><p>The webhook action above, with <code>source</code> = <code>property_finder</code>, <code>bayut</code>, <code>dubizzle</code> or <code>email</code>.</p></div></li>
+  </ol>
+</section>
+
+<section id="portals">
+  <p class="eyebrow">UAE portals</p>
+  <h2>6. Property Finder, Bayut and Dubizzle</h2>
+  <p class="lede">Today these work through email forwarding (section 5G). Native connections are coming; press Request activation on the Integrations page so we set yours up first.</p>
+
+  <h3>Property Finder</h3>
+  <ol class="steps">
+    <li><div><b>Today</b><p>In your Property Finder account, check which email address receives lead notifications. Forward those emails to your Zapier mailbox (section 5G) with <code>source</code> = <code>property_finder</code> and the listing reference in <code>externalRef</code>.</p></div></li>
+    <li><div><b>Native (coming soon)</b><p>Property Finder works with approved CRM partners. Once PropMate is approved, you'll connect by adding PropMate as your CRM in Property Finder, or by giving us the access details your account manager provides. Leads then arrive instantly, and listings can be published from PropMate.</p></div></li>
+  </ol>
+
+  <h3>Bayut and Dubizzle</h3>
+  <p>Bayut and Dubizzle belong to the same group, so one partnership covers both.</p>
+  <ol class="steps">
+    <li><div><b>Today</b><p>Forward Bayut and Dubizzle lead emails to the Zapier mailbox, using <code>source</code> = <code>bayut</code> or <code>dubizzle</code>. Call and WhatsApp leads that only show inside the portal's dashboard still need to be added by hand for now.</p></div></li>
+    <li><div><b>Native (coming soon)</b><p>After PropMate is approved as a CRM partner, email, call and WhatsApp leads will arrive with the listing reference, and listings will publish from PropMate through a feed.</p></div></li>
+  </ol>
+  <div class="note">Ask your portal account manager two questions: "Can you send our leads to our CRM's webhook?" and "Do you accept an XML listing feed from our CRM?" Send the answers to Devmate through Contact support.</div>
+</section>
+
+<section id="api-vs-native">
+  <p class="eyebrow">Explained</p>
+  <h2>7. Lead API vs native connectors</h2>
+  <p class="lede">Both put leads in PropMate. The difference is who does the connecting and how fast and complete it is.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Lead API (works now)</th><th>Native connector (coming soon)</th></tr></thead>
+    <tbody>
+      <tr><td>How it connects</td><td>You (or Zapier, Make, a website) send each lead to PropMate's address</td><td>PropMate connects to the portal or ad account directly, after a partner approval</td></tr>
+      <tr><td>Setup</td><td>10–20 minutes per source, one Zap each</td><td>One click or one form in Integrations</td></tr>
+      <tr><td>Speed</td><td>Seconds to a few minutes (depends on the Zapier plan)</td><td>Instant</td></tr>
+      <tr><td>Lead details</td><td>Whatever the email or form contains</td><td>Full data: listing reference, call recordings, WhatsApp leads, campaign</td></tr>
+      <tr><td>Two-way</td><td>Leads in only</td><td>Leads in, listings out (publish and update on portals)</td></tr>
+      <tr><td>Extra cost</td><td>Zapier or Make subscription</td><td>Included in PropMate</td></tr>
+      <tr><td>Breaks when</td><td>A portal changes its email layout</td><td>Rarely; maintained by Devmate</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="soon">
+  <p class="eyebrow">Roadmap</p>
+  <h2>8. What's coming soon</h2>
+  <p>These show "Coming soon" in PropMate with a Request activation button.</p>
+  <div class="cards">
+    <div class="card"><h4>Portal leads <span class="pill soon">Soon</span></h4><p>Property Finder, Bayut, Dubizzle direct.</p></div>
+    <div class="card"><h4>Meta and Google lead ads <span class="pill soon">Soon</span></h4><p>Without Zapier.</p></div>
+    <div class="card"><h4>Gmail lead capture <span class="pill soon">Soon</span></h4><p>A PropMate inbox address for portal emails.</p></div>
+    <div class="card"><h4>Publish to portals <span class="pill soon">Soon</span></h4><p>One listing feed to all three portals.</p></div>
+    <div class="card"><h4>Cloud calling <span class="pill soon">Soon</span></h4><p>Call from PropMate, with recording.</p></div>
+    <div class="card"><h4>WhatsApp inbox <span class="pill soon">Soon</span></h4><p>Official API, shared team inbox.</p></div>
+    <div class="card"><h4>Bulk messaging <span class="pill soon">Soon</span></h4><p>SMS, email and WhatsApp campaigns.</p></div>
+    <div class="card"><h4>Microsites <span class="pill soon">Soon</span></h4><p>A shareable page per listing or project.</p></div>
+    <div class="card"><h4>Reelly catalogue <span class="pill soon">Soon</span></h4><p>Off-plan projects in one click.</p></div>
+    <div class="card"><h4>Mobile app <span class="pill soon">Soon</span></h4><p>iOS and Android, with push alerts.</p></div>
+  </div>
+</section>
+
+<section id="access">
+  <p class="eyebrow">For Devmate</p>
+  <h2>9. How we unlock the rest</h2>
+  <p class="lede">What each item needs, in the order we recommend. Partner programmes change, so confirm each one with the provider before promising dates.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Feature</th><th>What we need</th><th>Who and how</th></tr></thead>
+    <tbody>
+      <tr><td>Property Finder leads and publishing</td><td>CRM partner approval and API access</td><td>Contact Property Finder's partnerships team as Devmate Solutions. Ask for lead webhooks and the listing feed format. A pilot brokerage that already advertises on PF helps the case.</td></tr>
+      <tr><td>Bayut and Dubizzle leads and publishing</td><td>CRM partner approval with their group</td><td>Same approach with the Bayut/Dubizzle partnerships team: lead delivery to our webhook and an XML listing feed.</td></tr>
+      <tr><td>Meta Lead Ads (native)</td><td>A Meta app with lead access, business verification and app review</td><td>Create the app in Meta for Developers, verify Devmate's business, request lead access, record a short demo video for review. Then each company clicks "Connect Facebook Page".</td></tr>
+      <tr><td>Google Ads lead forms (native)</td><td>A small webhook receiver</td><td>Google Ads lets each advertiser paste a webhook URL and key into the lead form. We add a receiver URL per company. This is the quickest native connector to build.</td></tr>
+      <tr><td>Gmail lead capture</td><td>An inbound email service</td><td>Give each company an address like leads-yourco@… that parses portal emails. This avoids Google's lengthy security review for reading Gmail.</td></tr>
+      <tr><td>WhatsApp inbox and bulk WhatsApp</td><td>WhatsApp Business Platform through a provider (BSP)</td><td>Sign up with a Meta business solution provider, verify the business, register each company's number, get message templates approved.</td></tr>
+      <tr><td>Cloud calling and recording</td><td>A UAE-licensed calling provider</td><td>Internet calling in the UAE must go through licensed operators. Partner with a provider that offers UAE numbers and a calling API, then add click-to-call and recording.</td></tr>
+      <tr><td>Bulk SMS</td><td>A UAE SMS provider and registered sender ID</td><td>Each company's sender name is registered through the provider; promotional messages follow UAE rules on timing and opt-out.</td></tr>
+      <tr><td>Microsites</td><td>Our own build</td><td>A public page per listing or project, with photos and floor plans. Needs photo upload storage first.</td></tr>
+      <tr><td>Mobile app</td><td>Our own build, plus Apple and Google developer accounts</td><td>Step 1: an installable phone app version of the website with push alerts. Step 2: native apps in the App Store and Google Play.</td></tr>
+      <tr><td>Reelly catalogue</td><td>Reelly API access and terms</td><td>Get the API documentation and a key, and confirm the terms (see section 10).</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="reelly">
+  <p class="eyebrow">Decision</p>
+  <h2>10. Reelly key: one per company, or one for everyone?</h2>
+  <p><b>Recommendation: one Reelly key per company, set by the owner in Settings, not one per agent.</b> If Reelly agrees to a platform partnership, add a Devmate key as the default for companies that don't have their own.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Option</th><th>Good</th><th>Problem</th></tr></thead>
+    <tbody>
+      <tr><td>Each agent adds their own key</td><td>Nothing for the company to manage</td><td>Agents leave and take access with them; catalogue differs per agent; hard to support</td></tr>
+      <tr><td><b>One key per company (recommended)</b></td><td>Matches how agencies subscribe to Reelly; owner controls it; everyone sees the same catalogue</td><td>The company needs its own Reelly subscription</td></tr>
+      <tr><td>One Devmate key for all companies</td><td>Works out of the box, a strong selling point</td><td>Usually not allowed by API terms unless Reelly signs a partner deal; all usage counts against one account</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">I couldn't confirm today how LeadRat sets up Reelly. Check during a LeadRat demo, or ask Reelly which CRMs they partner with and how keys work.</p>
+</section>
+
+<section id="admin">
+  <p class="eyebrow">Devmate staff</p>
+  <h2>11. Giving companies access</h2>
+  <ol class="steps">
+    <li><div><b>Receive payment</b><p>The client pays Devmate directly.</p></div></li>
+    <li><div><b>Open /admin</b><p>Only Devmate staff see it in the menu.</p></div></li>
+    <li><div><b>Approve or create</b><p>Approve a company waiting for approval, or New company to create one with its owner login.</p></div></li>
+    <li><div><b>Set the plan</b><p>Manage → seats, access end date (one year by default) and yearly price.</p></div></li>
+    <li><div><b>Answer requests</b><p>"Requests from companies" at the top of /admin lists Request activation and Contact support messages, with the person's email. Contact them, then press Mark done. You also get a bell notification for each.</p></div></li>
+    <li><div><b>Later</b><p>Add users, reset passwords, turn users off or suspend the company. Data is kept while suspended.</p></div></li>
+  </ol>
+</section>
+
+  </main>
+</div>
+
+<footer><div class="inner">PropMate is a product of Devmate Solutions · propmate.devmatesolutions.com · Guide version December 2026. Third-party steps (Zapier, portals, Meta, Google) can change; check the provider's own help pages if a screen looks different.</div></footer>

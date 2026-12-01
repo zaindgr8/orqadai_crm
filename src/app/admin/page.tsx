@@ -5,6 +5,8 @@ import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
 import { formatMoney, nowMs, ORG_STATUS_LABELS } from "@/lib/labels";
 import { approveOrgAction, suspendOrgAction } from "./actions";
+import { resolveSupportRequestAction } from "@/app/(app)/support-actions";
+import { integrationName } from "@/lib/integrations";
 import { fmtDate, StatusPill } from "./ui";
 
 export const metadata: Metadata = { title: "Admin · Companies" };
@@ -27,6 +29,16 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     .from(O)
     .where(filter === "all" ? undefined : eq(O.status, filter as schema.OrgStatus))
     .orderBy(sql`case ${O.status} when 'pending' then 0 when 'active' then 1 else 2 end`, desc(O.createdAt));
+
+  const R = schema.supportRequests;
+  const requests = await db
+    .select({ r: R, org: schema.organizations.name, orgId: schema.organizations.id, user: schema.users.name, email: schema.users.email, phone: schema.users.phone })
+    .from(R)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, R.orgId))
+    .leftJoin(schema.users, eq(schema.users.id, R.userId))
+    .where(eq(R.status, "open"))
+    .orderBy(desc(R.createdAt))
+    .limit(50);
 
   const all = filter === "all" ? rows : await db.select({ status: O.status, seats: O.seats, annualPrice: O.annualPrice, accessUntil: O.accessUntil }).from(O);
   const plain = all.map((r) => ("org" in r ? r.org : r));
@@ -59,6 +71,33 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           </div>
         ))}
       </div>
+
+      {requests.length > 0 && (
+        <section className="card mt-6 p-5">
+          <h2 className="font-semibold">Requests from companies <span className="ml-1 rounded-full bg-coral-soft px-2 py-0.5 text-xs text-coral-dark">{requests.length} open</span></h2>
+          <p className="text-xs text-slate-500">Features they want switched on, and support messages. Contact them, then mark done.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {requests.map(({ r, org, orgId, user, email, phone }) => (
+              <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p>
+                    <Link href={`/admin/${orgId}`} className="font-medium hover:text-brand">{org}</Link> · <b className="font-semibold">{integrationName(r.feature)}</b>
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {user ?? "Deleted user"}
+                    {email ? ` · ${email}` : ""}
+                    {phone ? ` · ${phone}` : ""} · {fmtDate(r.createdAt)}
+                  </p>
+                  {r.message && <p className="mt-1 max-w-2xl whitespace-pre-wrap text-slate-600">{r.message}</p>}
+                </div>
+                <form action={resolveSupportRequestAction.bind(null, r.id)}>
+                  <button className="btn-secondary h-8 px-3 text-xs">Mark done</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <nav className="mt-6 flex gap-1 text-sm">
         {["all", "pending", "active", "suspended"].map((f) => (

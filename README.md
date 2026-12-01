@@ -42,6 +42,16 @@ See [BUILD_BLUEPRINT.md](BUILD_BLUEPRINT.md) for the product plan and [REA_STUDY
 - The assistant sees exactly what the user sees in PropMate (agents: own leads only).
 - Remote clients need PropMate on a public HTTPS address. Claude.ai web and ChatGPT connectors also need OAuth sign-in (not built yet).
 
+## In-app AI assistant and Integrations
+
+- **AI assistant** (`/assistant`, plus the "Ask PropMate" button on every screen). Companies bring their own key: Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google) or Muse Spark (Meta), set by an owner or manager in **Settings → AI assistant**.
+  - Keys are stored AES-256-GCM encrypted (`src/server/ai/crypto.ts`), using `AI_KEY_SECRET` or, if unset, `SESSION_SECRET`.
+  - The assistant uses the same tools as the MCP server (`src/server/mcp/tools.ts`, now 21 tools) with the user's own permissions. Changes wait for a Confirm card unless the owner turns on "act without asking".
+  - Provider adapters: `src/server/ai/providers.ts`. Agent loop and saved chats: `src/server/ai/agent.ts`, `/api/assistant/*`.
+  - Local testing only: `PM_AI_BASE_URL_<ANTHROPIC|OPENAI|GOOGLE|META>` points a provider at a fake server (ignored in production).
+- **Meta Muse** can use the PropMate MCP: Settings → Connect outside AI apps → Meta Muse tab.
+- **Integrations** (`/integrations`) lists working and coming-soon connectors. "Request activation" and "Contact support" save a request that Devmate sees at the top of `/admin` and as a notification.
+
 ## Stack
 
 Next.js 16 (App Router, server actions) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL 16 · Drizzle ORM · jose (signed session cookies) · bcrypt · zod.

@@ -134,6 +134,9 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
             </>
           )}
           {lead.email && <a href={`mailto:${lead.email}`} className="btn-secondary">Email</a>}
+          <Link href="/integrations#cloud_calling" className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 text-xs text-slate-500 hover:border-brand hover:text-brand" title="Call from PropMate with call recording">
+            Record calls <span className="rounded-full bg-sand px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Coming soon</span>
+          </Link>
         </div>
       </div>
 

@@ -24,18 +24,20 @@ function Copy({ text }: { text: string }) {
 
 export function AiAssistant({ endpoint, tokens }: { endpoint: string; tokens: Token[] }) {
   const [state, action, pending] = useActionState(createTokenAction, undefined);
-  const [tab, setTab] = useState<"claude" | "code" | "cursor">("claude");
+  const [tab, setTab] = useState<"claude" | "code" | "cursor" | "muse">("claude");
   const token = state?.token ?? "pm_pat_YOUR_TOKEN";
 
   const snippets = {
     claude: JSON.stringify({ mcpServers: { propmate: { command: "npx", args: ["-y", "mcp-remote", endpoint, "--header", `Authorization: Bearer ${token}`] } } }, null, 2),
     code: `claude mcp add --transport http propmate ${endpoint} --header "Authorization: Bearer ${token}"`,
     cursor: JSON.stringify({ mcpServers: { propmate: { url: endpoint, headers: { Authorization: `Bearer ${token}` } } } }, null, 2),
+    muse: `Build a custom integration to PropMate, my real estate CRM. Its MCP server is at ${endpoint} (Streamable HTTP). It needs my token as an "Authorization: Bearer" header. Ask me for the token in your secure credential prompt; I won't paste it in chat. I want you to be able to find my leads, check my tasks and reports, log calls, book site visits and update lead statuses in any future conversation. Connect to it, test the read-only tools first, show me the results, and save the integration as a reusable skill.`,
   };
   const where = {
     claude: "Claude Desktop → Settings → Developer → Edit Config, paste into claude_desktop_config.json, then restart Claude.",
     code: "Run this in your terminal.",
     cursor: "Cursor → Settings → MCP → Add new server (mcp.json).",
+    muse: "Open Meta Muse, start a new chat and send this message. When Muse asks for the key, paste your token into its secure credential prompt, never into the chat. Then, in Muse settings, set the PropMate connector to \"approval required\" so Muse asks before changing anything.",
   };
 
   return (
@@ -86,16 +88,21 @@ export function AiAssistant({ endpoint, tokens }: { endpoint: string; tokens: To
 
       <div>
         <p className="label">Connect your AI assistant</p>
-        <div className="mb-2 flex gap-1 text-xs">
-          {(["claude", "code", "cursor"] as const).map((k) => (
+        <div className="mb-2 flex flex-wrap gap-1 text-xs">
+          {(["claude", "code", "cursor", "muse"] as const).map((k) => (
             <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-md px-3 py-1.5 font-medium ${tab === k ? "bg-ink text-white" : "bg-canvas text-slate-600"}`}>
-              {k === "claude" ? "Claude Desktop" : k === "code" ? "Claude Code" : "Cursor"}
+              {k === "claude" ? "Claude Desktop" : k === "code" ? "Claude Code" : k === "cursor" ? "Cursor" : "Meta Muse"}
             </button>
           ))}
         </div>
         <p className="mb-2 text-xs text-slate-500">{where[tab]}</p>
+        {tab === "muse" && /\/\/(localhost|127\.0\.0\.1)/.test(endpoint) && (
+          <p className="mb-2 rounded-lg bg-coral-soft px-3 py-2 text-xs text-coral-dark">
+            Meta Muse runs in Meta&apos;s cloud and can&apos;t reach this computer. Use this tab on your live PropMate site (propmate.devmatesolutions.com) instead.
+          </p>
+        )}
         <div className="relative">
-          <pre className="overflow-x-auto rounded-lg bg-ink p-3 pr-16 font-mono text-xs text-white/90">{snippets[tab]}</pre>
+          <pre className={`overflow-x-auto rounded-lg bg-ink p-3 pr-16 font-mono text-xs text-white/90 ${tab === "muse" ? "whitespace-pre-wrap" : ""}`}>{snippets[tab]}</pre>
           <div className="absolute right-2 top-2">
             <Copy text={snippets[tab]} />
           </div>

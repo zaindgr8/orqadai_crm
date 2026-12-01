@@ -83,6 +83,9 @@ export const listingPurposeEnum = pgEnum("listing_purpose", ["sale", "rent"]);
 export const listingStatusEnum = pgEnum("listing_status", ["draft", "live", "reserved", "sold", "rented", "archived"]);
 export const projectStatusEnum = pgEnum("project_status", ["off_plan", "under_construction", "ready"]);
 export const unitStatusEnum = pgEnum("unit_status", ["available", "reserved", "sold"]);
+export const supportRequestStatusEnum = pgEnum("support_request_status", ["open", "done"]);
+export const aiProviderEnum = pgEnum("ai_provider", ["anthropic", "openai", "google", "meta"]);
+export const aiRoleEnum = pgEnum("ai_role", ["user", "assistant", "tool"]);
 
 // ---------- Tables ----------
 
@@ -372,6 +375,81 @@ export const apiTokens = pgTable(
   (t) => [index("api_tokens_user_idx").on(t.userId)],
 );
 
+/** A company asking Devmate to switch on a "coming soon" feature, or a general support message. */
+export const supportRequests = pgTable(
+  "support_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Feature key from src/lib/integrations.ts, or "support" for a general message. */
+    feature: text("feature").notNull(),
+    message: text("message"),
+    status: supportRequestStatusEnum("status").notNull().default("open"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("support_requests_org_idx").on(t.orgId), index("support_requests_status_idx").on(t.status)],
+);
+
+/** The company's own AI provider key for the in-app assistant. The key is stored encrypted. */
+export const aiSettings = pgTable("ai_settings", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  provider: aiProviderEnum("provider").notNull(),
+  model: text("model").notNull(),
+  /** AES-256-GCM: iv.tag.ciphertext, base64url. */
+  encryptedKey: text("encrypted_key").notNull(),
+  keyLast4: text("key_last4").notNull(),
+  /** Owners can let the assistant change data without a Confirm step. */
+  autoAct: boolean("auto_act").notNull().default(false),
+  updatedById: uuid("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const aiConversations = pgTable(
+  "ai_conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [index("ai_conversations_user_idx").on(t.userId, t.updatedAt)],
+);
+
+export const aiMessages = pgTable(
+  "ai_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: "cascade" }),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    role: aiRoleEnum("role").notNull(),
+    content: text("content").notNull().default(""),
+    /** Tool calls, tool results, pending confirmations, provider-native message and token usage. */
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    ...timestamps,
+  },
+  (t) => [index("ai_messages_conversation_idx").on(t.conversationId, t.createdAt)],
+);
+
+export type SupportRequest = typeof supportRequests.$inferSelect;
+export type AiProvider = (typeof aiProviderEnum.enumValues)[number];
+export type AiSettings = typeof aiSettings.$inferSelect;
+export type AiMessage = typeof aiMessages.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Lead = typeof leads.$inferSelect;

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db, schema } from "../db";
 import { canManage } from "../auth";
 import { leadScope } from "../leads/access";
-import { ingestLead } from "../leads/core";
+import { ingestLead, normalizePhone } from "../leads/core";
 import { loadReport } from "../reports";
 import { LOST_REASON_LABELS, SOURCE_LABELS, STATUS_LABELS, TASK_TYPE_LABELS } from "@/lib/labels";
 import type { McpSession } from "./auth";
@@ -522,6 +522,203 @@ const tools: Tool[] = [
       return { ok: true, lead_id: r.leadId, merged_into_existing_lead: r.duplicate, agent: agent?.name ?? "Unassigned" };
     },
   },
+  {
+    name: "update_lead",
+    title: "Edit a lead's details",
+    description: "Change a lead's contact details or requirement: name, phone, email, looking_to, property type, area, bedrooms, budget. Only the fields given are changed.",
+    readOnly: false,
+    input: z.object({
+      lead_id: z.uuid(),
+      name: z.string().min(1).max(200).optional(),
+      phone: z.string().max(40).optional(),
+      email: z.email().optional(),
+      looking_to: z.enum(schema.purposeEnum.enumValues).optional(),
+      property_type: z.string().max(60).optional(),
+      area: z.string().max(120).optional(),
+      bedrooms: z.number().int().min(0).max(20).optional(),
+      budget_min_aed: z.number().int().min(0).optional(),
+      budget_max_aed: z.number().int().min(0).optional(),
+    }),
+    run: async (
+      s,
+      a: { lead_id: string; name?: string; phone?: string; email?: string; looking_to?: schema.Purpose; property_type?: string; area?: string; bedrooms?: number; budget_min_aed?: number; budget_max_aed?: number },
+    ) => {
+      const lead = await accessibleLead(s, a.lead_id);
+      const phone = a.phone !== undefined ? normalizePhone(a.phone) : undefined;
+      if (a.phone !== undefined && !phone) throw new ToolError(`"${a.phone}" doesn't look like a phone number.`);
+      const set = {
+        ...(a.name !== undefined && { name: a.name }),
+        ...(phone !== undefined && { phone }),
+        ...(a.email !== undefined && { email: a.email.toLowerCase() }),
+        ...(a.looking_to !== undefined && { purpose: a.looking_to }),
+        ...(a.property_type !== undefined && { propertyType: a.property_type }),
+        ...(a.area !== undefined && { area: a.area }),
+        ...(a.bedrooms !== undefined && { bedrooms: a.bedrooms }),
+        ...(a.budget_min_aed !== undefined && { budgetMin: a.budget_min_aed }),
+        ...(a.budget_max_aed !== undefined && { budgetMax: a.budget_max_aed }),
+      };
+      if (Object.keys(set).length === 0) throw new ToolError("Nothing to change. Give at least one field.");
+      await db.transaction(async (tx) => {
+        await tx.update(schema.leads).set({ ...set, updatedAt: new Date() }).where(eq(schema.leads.id, lead.id));
+        await tx.insert(schema.activities).values({ orgId: s.org.id, leadId: lead.id, userId: s.user.id, type: "note", body: `Details updated: ${Object.keys(set).join(", ")}`, meta: { via: "assistant" } });
+      });
+      return { ok: true, lead: a.name ?? lead.name, changed: Object.keys(set) };
+    },
+  },
+  {
+    name: "create_listing",
+    title: "Add a listing",
+    description: "Add a property listing (sale or rent). Starts as a draft unless status is given. Agents' listings are theirs; managers can name an agent. Dubai listings need a Trakheesi permit number before going live on portals.",
+    readOnly: false,
+    input: z.object({
+      title: z.string().min(3).max(160),
+      purpose: z.enum(schema.listingPurposeEnum.enumValues).default("sale"),
+      status: z.enum(schema.listingStatusEnum.enumValues).default("draft"),
+      property_type: z.string().max(60).optional(),
+      area: z.string().max(120).optional(),
+      building: z.string().max(120).optional(),
+      bedrooms: z.number().int().min(0).max(20).optional(),
+      bathrooms: z.number().int().min(0).max(20).optional(),
+      size_sqft: z.number().int().min(0).optional(),
+      price_aed: z.number().int().min(0).optional(),
+      permit_number: z.string().max(60).optional(),
+      description: z.string().max(5000).optional(),
+      agent: z.string().optional().describe("Managers only: agent name"),
+    }),
+    run: async (
+      s,
+      a: { title: string; purpose: "sale" | "rent"; status: schema.ListingStatus; property_type?: string; area?: string; building?: string; bedrooms?: number; bathrooms?: number; size_sqft?: number; price_aed?: number; permit_number?: string; description?: string; agent?: string },
+    ) => {
+      const agentId = canManage(s.user.role) ? (a.agent ? (await findMember(s, a.agent)).id : null) : s.user.id;
+      const [{ n }] = await db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(schema.listings).where(eq(schema.listings.orgId, s.org.id));
+      let ref = `PM-${1001 + n}`;
+      const [clash] = await db.select({ id: schema.listings.id }).from(schema.listings).where(and(eq(schema.listings.orgId, s.org.id), eq(schema.listings.ref, ref))).limit(1);
+      if (clash) ref = `PM-${1001 + n}-${Math.floor(Math.random() * 90 + 10)}`;
+      const [row] = await db
+        .insert(schema.listings)
+        .values({
+          orgId: s.org.id,
+          ref,
+          title: a.title,
+          purpose: a.purpose,
+          status: a.status,
+          propertyType: a.property_type ?? null,
+          area: a.area ?? null,
+          building: a.building ?? null,
+          bedrooms: a.bedrooms ?? null,
+          bathrooms: a.bathrooms ?? null,
+          sizeSqft: a.size_sqft ?? null,
+          price: a.price_aed ?? null,
+          permitNumber: a.permit_number ?? null,
+          description: a.description ?? null,
+          agentId,
+        })
+        .returning({ id: schema.listings.id });
+      return { ok: true, listing_id: row.id, ref, status: a.status, warning: a.permit_number ? undefined : "No Trakheesi permit number yet. Add one before advertising in Dubai." };
+    },
+  },
+  {
+    name: "set_listing_status",
+    title: "Change a listing's status",
+    description: "Move a listing to draft, live, reserved, sold, rented or archived. Agents can change their own listings; managers any.",
+    readOnly: false,
+    input: z.object({ listing_id: z.uuid(), status: z.enum(schema.listingStatusEnum.enumValues) }),
+    run: async (s, a: { listing_id: string; status: schema.ListingStatus }) => {
+      const [l] = await db.select().from(schema.listings).where(and(eq(schema.listings.id, a.listing_id), eq(schema.listings.orgId, s.org.id))).limit(1);
+      if (!l || (!canManage(s.user.role) && l.agentId !== s.user.id)) throw new ToolError("Listing not found, or it isn't yours.");
+      await db.update(schema.listings).set({ status: a.status, updatedAt: new Date() }).where(eq(schema.listings.id, l.id));
+      return { ok: true, listing: `${l.ref} ${l.title}`, from: l.status, to: a.status };
+    },
+  },
+  {
+    name: "create_project",
+    title: "Add a project",
+    description: "Owners and managers: add an off-plan or ready development project (developer, area, handover, payment plan, starting price).",
+    readOnly: false,
+    input: z.object({
+      name: z.string().min(2).max(160),
+      developer: z.string().max(120).optional(),
+      area: z.string().max(120).optional(),
+      status: z.enum(schema.projectStatusEnum.enumValues).default("off_plan"),
+      handover: z.string().max(60).optional().describe('e.g. "Q4 2027"'),
+      payment_plan: z.string().max(200).optional().describe('e.g. "60/40"'),
+      starting_price_aed: z.number().int().min(0).optional(),
+      description: z.string().max(5000).optional(),
+    }),
+    run: async (s, a: { name: string; developer?: string; area?: string; status: schema.ProjectStatus; handover?: string; payment_plan?: string; starting_price_aed?: number; description?: string }) => {
+      if (!canManage(s.user.role)) throw new ToolError("Only owners and managers can add projects.");
+      const [p] = await db
+        .insert(schema.projects)
+        .values({ orgId: s.org.id, name: a.name, developer: a.developer ?? null, area: a.area ?? null, status: a.status, handover: a.handover ?? null, paymentPlan: a.payment_plan ?? null, startingPrice: a.starting_price_aed ?? null, description: a.description ?? null })
+        .returning({ id: schema.projects.id });
+      return { ok: true, project_id: p.id, name: a.name };
+    },
+  },
+  {
+    name: "add_unit",
+    title: "Add a unit to a project",
+    description: "Owners and managers: add a unit (number, type, bedrooms, size, price) to a project. Use find_projects to get the project_id.",
+    readOnly: false,
+    input: z.object({
+      project_id: z.uuid(),
+      unit_no: z.string().min(1).max(40),
+      unit_type: z.string().max(60).optional(),
+      bedrooms: z.number().int().min(0).max(20).optional(),
+      size_sqft: z.number().int().min(0).optional(),
+      price_aed: z.number().int().min(0).optional(),
+    }),
+    run: async (s, a: { project_id: string; unit_no: string; unit_type?: string; bedrooms?: number; size_sqft?: number; price_aed?: number }) => {
+      if (!canManage(s.user.role)) throw new ToolError("Only owners and managers can add units.");
+      const [p] = await db.select({ id: schema.projects.id, name: schema.projects.name }).from(schema.projects).where(and(eq(schema.projects.id, a.project_id), eq(schema.projects.orgId, s.org.id))).limit(1);
+      if (!p) throw new ToolError("Project not found.");
+      const [u] = await db
+        .insert(schema.units)
+        .values({ orgId: s.org.id, projectId: p.id, unitNo: a.unit_no, unitType: a.unit_type ?? null, bedrooms: a.bedrooms ?? null, sizeSqft: a.size_sqft ?? null, price: a.price_aed ?? null })
+        .returning({ id: schema.units.id });
+      return { ok: true, unit_id: u.id, project: p.name, unit: a.unit_no };
+    },
+  },
+  {
+    name: "set_unit_status",
+    title: "Reserve, release or sell a unit",
+    description: "Set a project unit to available, reserved or sold.",
+    readOnly: false,
+    input: z.object({ unit_id: z.uuid(), status: z.enum(schema.unitStatusEnum.enumValues) }),
+    run: async (s, a: { unit_id: string; status: schema.UnitStatus }) => {
+      const [u] = await db
+        .update(schema.units)
+        .set({ status: a.status })
+        .where(and(eq(schema.units.id, a.unit_id), eq(schema.units.orgId, s.org.id)))
+        .returning({ unitNo: schema.units.unitNo });
+      if (!u) throw new ToolError("Unit not found.");
+      return { ok: true, unit: u.unitNo, status: a.status };
+    },
+  },
+  {
+    name: "set_target",
+    title: "Set an agent's monthly target",
+    description: "Owners and managers: set calls, site visits and deals targets for an agent for a month (YYYY-MM, default this month).",
+    readOnly: false,
+    input: z.object({
+      agent: z.string().describe("Agent name"),
+      month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+      calls: z.number().int().min(0).max(100000).optional(),
+      site_visits: z.number().int().min(0).max(10000).optional(),
+      deals: z.number().int().min(0).max(1000).optional(),
+    }),
+    run: async (s, a: { agent: string; month?: string; calls?: number; site_visits?: number; deals?: number }) => {
+      if (!canManage(s.user.role)) throw new ToolError("Only owners and managers can set targets.");
+      const m = await findMember(s, a.agent);
+      const month = a.month ?? new Date(Date.now() + DUBAI).toISOString().slice(0, 7);
+      const [cur] = await db.select().from(schema.targets).where(and(eq(schema.targets.userId, m.id), eq(schema.targets.month, month))).limit(1);
+      const values = { calls: a.calls ?? cur?.calls ?? 0, siteVisits: a.site_visits ?? cur?.siteVisits ?? 0, deals: a.deals ?? cur?.deals ?? 0 };
+      await db
+        .insert(schema.targets)
+        .values({ orgId: s.org.id, userId: m.id, month, ...values })
+        .onConflictDoUpdate({ target: [schema.targets.userId, schema.targets.month], set: values });
+      return { ok: true, agent: m.name, month, calls: values.calls, site_visits: values.siteVisits, deals: values.deals };
+    },
+  },
 ];
 
 /* ---------- MCP plumbing ---------- */
@@ -558,7 +755,16 @@ export async function callTool(s: McpSession, name: string, args: unknown) {
   }
 }
 
+/** Tool list for the in-app assistant: name, description, JSON Schema and whether it only reads. */
+export function assistantTools() {
+  return listTools().map((t) => ({ name: t.name, title: t.title, description: t.description, schema: t.inputSchema, readOnly: tools.find((x) => x.name === t.name)!.readOnly }));
+}
+
+export function toolTitle(name: string) {
+  return tools.find((t) => t.name === name)?.title ?? name;
+}
+
 /** Used by the MCP route to describe the server. */
 export const SERVER_INSTRUCTIONS =
-  "PropMate is a real estate CRM for UAE brokerages. Use find_leads, get_lead, list_tasks, pipeline_summary and performance_report to answer questions; use log_activity, schedule_task, update_lead_status, assign_lead, complete_task and create_lead to act. Times are Dubai time (UTC+4) and money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost. Confirm with the user before changing data.";
+  "PropMate is a real estate CRM for UAE brokerages. Use find_leads, get_lead, list_tasks, pipeline_summary and performance_report to answer questions; use log_activity, schedule_task, update_lead_status, update_lead, assign_lead, complete_task, create_lead, create_listing, set_listing_status, create_project, add_unit, set_unit_status and set_target to act. Times are Dubai time (UTC+4) and money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost. Confirm with the user before changing data.";
 

@@ -10,6 +10,7 @@ import { NavLink } from "@/components/nav-link";
 import { Initials } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { logoutAction } from "./actions";
+import { AssistantLauncher } from "@/components/assistant/launcher";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
@@ -20,6 +21,8 @@ const NAV = [
   { href: "/projects", label: "Projects", icon: "layers" },
   { href: "/reports", label: "Reports", icon: "chart" },
   { href: "/team", label: "Team", icon: "target" },
+  { href: "/assistant", label: "AI assistant", icon: "sparkles" },
+  { href: "/integrations", label: "Integrations", icon: "zap" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ] as const;
 
@@ -90,7 +93,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <form action={logoutAction} className="mt-4 text-center md:hidden">
           <button className="text-xs text-slate-500 underline">Sign out</button>
         </form>
+        <div className="h-16" aria-hidden />
       </main>
+      <AssistantLauncher />
     </div>
   );
 }
