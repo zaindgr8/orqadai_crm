@@ -1,0 +1,96 @@
+# PropMate
+
+**The AI-first CRM for real estate teams**, a product of Devmate Solutions. Starting market: Dubai.
+
+See [BUILD_BLUEPRINT.md](BUILD_BLUEPRINT.md) for the product plan and [REA_STUDY_PLAN.md](REA_STUDY_PLAN.md) for the competitor research plan.
+
+## What's built (Phase 1, slice 1)
+
+- **Multi-tenant core:** organisations, users with roles (owner / manager / agent) and RERA broker card numbers.
+- **Lead engine** (`src/server/leads/core.ts`)
+  - Phone normalisation (UAE local formats → `9715…`, international `+` / `00`)
+  - **De-duplication:** a repeat enquiry from another portal is attached to the existing open lead
+  - **Lead score v0** (0–100, rule-based; the AI model replaces it in Phase 3)
+  - **Round-robin auto-assignment** to agents with routing on
+  - **Speed-to-lead:** each new lead gets a high-priority "call within 15 min" task
+- **Lead intake API:** `POST /api/v1/leads` with `x-api-key`, for website forms, portals, Meta/Google and Zapier.
+- **Web app:** sign-in, dashboard (KPIs, hottest leads, sources, pipeline), leads list with search and filters, lead page (timeline, call/WhatsApp/email logging, status, reassignment, follow-ups), tasks (overdue / today / upcoming, mine/team), settings (team, API key).
+- **Company sign-up and team management:** `/signup` for new workspaces; owners and managers add agents and switch lead routing on or off.
+- **Access control:** agents see only their own leads and tasks; managers and owners see everything.
+
+## Stack
+
+Next.js 16 (App Router, server actions) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL 16 · Drizzle ORM · jose (signed session cookies) · bcrypt · zod.
+
+The domain logic lives in `src/server`, separate from the UI, so it can move to its own API service (NestJS) when the mobile app and integrations need it.
+
+## Database
+
+Production data lives in **Supabase** (PostgreSQL 17, Sydney region `ap-southeast-2`). The app connects to it directly from the server through the transaction pooler.
+
+- Every table has row level security switched on with no policies, and the `anon` / `authenticated` roles have no table access. So the publishable key can't read any data through Supabase's Data API. Only the PropMate server can.
+- Schema changes go through migrations in `drizzle/`: edit `src/server/db/schema.ts`, run `npm run db:generate`, then `npm run db:migrate`.
+- New companies start at `/signup`, which creates the workspace and its owner. Owners and managers add agents in **Settings**.
+
+## Run locally
+
+Needs Node.js 24+.
+
+Create `.env.local` (never commit it):
+
+```
+DATABASE_URL=postgresql://postgres.<project-ref>:<url-encoded-password>@aws-1-ap-southeast-2.pooler.supabase.com:6543/postgres?sslmode=require
+SESSION_SECRET=<random string, 32+ characters>
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+SUPABASE_SECRET_KEY=<secret key>
+```
+
+Encode special characters in the password (`@` becomes `%40`).
+
+```bash
+npm install
+```
+
+```bash
+npm run db:migrate
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000/signup and create your company.
+
+### Demo data (local database only)
+
+To try PropMate with sample data, point `DATABASE_URL` at a local Postgres (`postgres://<user>@localhost:5432/propmate`) and run `npm run db:seed`. The seed refuses to run against any non-local database, because it deletes everything first.
+
+### Send a test lead
+
+```bash
+curl -X POST http://localhost:3000/api/v1/leads -H "x-api-key: <key from seed output or Settings>" -H "content-type: application/json" -d '{"name":"Test Lead","phone":"0501112233","source":"website","area":"JVC","budgetMax":1200000}'
+```
+
+The response is `201` for a new lead and `200` with `"duplicate": true` when the enquiry is merged into an existing lead.
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run typecheck` | TypeScript check |
+| `npm run lint` | ESLint |
+| `npm run db:generate` | Create a migration from schema changes |
+| `npm run db:migrate` | Apply migrations to the database |
+| `npm run db:seed` | Reset and load demo data (local database only) |
+
+## Next up (Phase 1, remaining)
+
+1. Listings and property inventory, with Property Finder / Bayut / Dubizzle XML feed publishing
+2. Portal lead connectors (PF / Bayut lead webhooks, Meta Lead Ads, Google Ads lead forms)
+3. Assignment rules (by source, area, project, language) and SLA reassignment
+4. Team management UI (invite users, routing on/off), password reset
+5. Reports (source ROI, agent performance, response time)
+6. Mobile app (React Native / Expo)

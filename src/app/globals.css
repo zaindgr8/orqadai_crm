@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+/* PropMate brand tokens — Brand Identity v1.0 ("Gulf teal on deep ink") */
+@theme inline {
+  --color-ink: #0b1b2b; /* backgrounds, headlines, the P */
+  --color-ink-soft: #16283b;
+  --color-brand: #0f766e; /* Gulf Teal: primary, buttons, links */
+  --color-brand-dark: #0b5f58;
+  --color-mint: #5eead4; /* accents on dark, charts, the rook roof */
+  --color-mint-soft: #ccfbf1;
+  --color-sand: #f6f1e7; /* warm grounds, cards */
+  --color-coral: #f97362; /* lead dot and new-lead alerts only */
+  --color-coral-soft: #fee7e2;
+  --color-coral-dark: #b4321f;
+  --color-slate: #475569; /* body text */
+  --color-mist: #e2e8f0; /* lines */
+  --color-line: #e2e8f0;
+  --color-canvas: #eef2f4; /* app background */
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-space-grotesk);
+  --font-arabic: var(--font-plex-arabic);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+@utility input {
+  @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-slate/60 focus:border-brand focus:ring-2 focus:ring-brand/20;
+}
+
+@utility label {
+  @apply mb-1 block text-xs font-medium uppercase tracking-wide text-slate;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-60;
+}
+
+@utility btn-primary {
+  @apply btn bg-brand text-white hover:bg-brand-dark;
+}
+
+@utility btn-secondary {
+  @apply btn border border-line bg-white text-ink hover:bg-canvas;
+}
+
+@utility card {
+  @apply rounded-xl border border-line bg-white;
+}
+
+@utility eyebrow {
+  @apply text-xs font-semibold uppercase tracking-[0.2em] text-brand;
+}
+
+/* Brand motif: a soft chessboard for dark panels. */
+@utility checker {
+  background-image: conic-gradient(rgb(255 255 255 / 0.035) 25%, transparent 0 50%, rgb(255 255 255 / 0.035) 0 75%, transparent 0);
+  background-size: 96px 96px;
+}

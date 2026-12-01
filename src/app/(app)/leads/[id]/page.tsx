@@ -1,0 +1,278 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { db, schema } from "@/server/db";
+import { canManage, requireUser } from "@/server/auth";
+import { getAccessibleLead } from "@/server/leads/access";
+import {
+  formatBudget,
+  formatPhone,
+  nowMs,
+  PRIORITY_STYLES,
+  PURPOSE_LABELS,
+  SOURCE_LABELS,
+  STATUS_LABELS,
+  timeAgo,
+} from "@/lib/labels";
+import { Initials, ScoreBadge, StatusBadge } from "@/components/ui";
+import {
+  addActivityAction,
+  addTaskAction,
+  reassignLeadAction,
+  toggleTaskAction,
+  updateLeadStatusAction,
+} from "../../actions";
+
+export const metadata: Metadata = { title: "Lead" };
+
+const ACTIVITY_ICONS: Record<schema.Activity["type"], string> = {
+  created: "✦",
+  duplicate: "⧉",
+  assignment: "→",
+  status_change: "◆",
+  note: "✎",
+  call: "☎",
+  whatsapp: "✆",
+  email: "✉",
+  viewing: "⌂",
+};
+
+export default async function LeadPage({ params, searchParams }: PageProps<"/leads/[id]">) {
+  const session = await requireUser();
+  const { id } = await params;
+  const sp = await searchParams;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const lead = await getAccessibleLead(session, id);
+  if (!lead) notFound();
+
+  const [members, timeline, leadTasks] = await Promise.all([
+    db
+      .select({ id: schema.users.id, name: schema.users.name })
+      .from(schema.users)
+      .where(eq(schema.users.orgId, session.org.id))
+      .orderBy(schema.users.name),
+    db
+      .select({ activity: schema.activities, userName: schema.users.name })
+      .from(schema.activities)
+      .leftJoin(schema.users, eq(schema.users.id, schema.activities.userId))
+      .where(and(eq(schema.activities.leadId, lead.id), eq(schema.activities.orgId, session.org.id)))
+      .orderBy(desc(schema.activities.createdAt)),
+    db
+      .select()
+      .from(schema.tasks)
+      .where(and(eq(schema.tasks.leadId, lead.id), eq(schema.tasks.orgId, session.org.id)))
+      .orderBy(asc(schema.tasks.done), asc(schema.tasks.dueAt)),
+  ]);
+
+  const nameOf = (uid: unknown) => members.find((m) => m.id === uid)?.name ?? "someone";
+  const agent = members.find((m) => m.id === lead.assignedToId);
+  const manager = canManage(session.user.role);
+  const defaultDue = toLocalInput(new Date(nowMs() + 24 * 3600 * 1000));
+
+  function describe(a: schema.Activity) {
+    const m = (a.meta ?? {}) as Record<string, string | boolean | null>;
+    switch (a.type) {
+      case "created":
+        return `Lead created from ${SOURCE_LABELS[(m.source as schema.LeadSource) ?? "other"]}`;
+      case "duplicate":
+        return `Repeat enquiry from ${SOURCE_LABELS[(m.source as schema.LeadSource) ?? "other"]}`;
+      case "assignment":
+        return `${m.auto ? "Auto-assigned" : "Reassigned"} to ${nameOf(m.toUserId)}`;
+      case "status_change":
+        return `Status: ${STATUS_LABELS[m.from as schema.LeadStatus]} → ${STATUS_LABELS[m.to as schema.LeadStatus]}`;
+      case "call":
+        return "Call logged";
+      case "whatsapp":
+        return "WhatsApp logged";
+      case "email":
+        return "Email logged";
+      case "viewing":
+        return "Viewing logged";
+      default:
+        return "Note";
+    }
+  }
+
+  return (
+    <>
+      <Link href="/leads" className="text-sm text-slate-500 hover:text-ink">← All leads</Link>
+
+      {sp.duplicate === "1" && (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          This person already had an open lead, so the new enquiry was added to it.
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold">{lead.name}</h1>
+            <StatusBadge status={lead.status} />
+            <ScoreBadge score={lead.score} />
+          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            {SOURCE_LABELS[lead.source]} · created {timeAgo(lead.createdAt)}
+            {lead.externalRef ? ` · ref ${lead.externalRef}` : ""}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {lead.phone && (
+            <>
+              <a href={`tel:+${lead.phone}`} className="btn-secondary">Call</a>
+              <a href={`https://wa.me/${lead.phone}`} target="_blank" rel="noreferrer" className="btn-secondary">WhatsApp</a>
+            </>
+          )}
+          {lead.email && <a href={`mailto:${lead.email}`} className="btn-secondary">Email</a>}
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          <section className="card p-5">
+            <h2 className="mb-3 font-semibold">Log activity</h2>
+            <form action={addActivityAction.bind(null, lead.id)} className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {(["call", "whatsapp", "email", "viewing", "note"] as const).map((t, i) => (
+                  <label key={t} className="cursor-pointer">
+                    <input type="radio" name="type" value={t} defaultChecked={i === 0} className="peer sr-only" />
+                    <span className="inline-block rounded-full border border-line px-3 py-1 text-xs capitalize peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white">
+                      {t === "whatsapp" ? "WhatsApp" : t}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <textarea name="body" required rows={3} placeholder="What happened? e.g. Spoke for 5 min, wants viewings on Saturday…" className="input" />
+              <div className="flex justify-end">
+                <button className="btn-primary">Save</button>
+              </div>
+            </form>
+          </section>
+
+          <section className="card p-5">
+            <h2 className="mb-4 font-semibold">Timeline</h2>
+            <ol className="space-y-4">
+              {timeline.map(({ activity: a, userName }) => (
+                <li key={a.id} className="flex gap-3">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm">
+                    {ACTIVITY_ICONS[a.type]}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">
+                      <span className="font-medium">{describe(a)}</span>
+                      <span className="text-slate-500"> · {userName ?? "System"} · {timeAgo(a.createdAt)}</span>
+                    </p>
+                    {a.body && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{a.body}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        <div className="min-w-0 space-y-6">
+          <section className="card space-y-4 p-5">
+            <form action={updateLeadStatusAction.bind(null, lead.id)} className="flex items-end gap-2">
+              <div className="flex-1">
+                <label className="label" htmlFor="status">Status</label>
+                <select key={lead.status} id="status" name="status" defaultValue={lead.status} className="input">
+                  {schema.leadStatusEnum.enumValues.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                </select>
+              </div>
+              <button className="btn-secondary">Update</button>
+            </form>
+
+            {manager ? (
+              <form action={reassignLeadAction.bind(null, lead.id)} className="flex items-end gap-2">
+                <div className="flex-1">
+                  <label className="label" htmlFor="assignedToId">Agent</label>
+                  <select key={lead.assignedToId ?? "none"} id="assignedToId" name="assignedToId" defaultValue={lead.assignedToId ?? ""} className="input">
+                    {!lead.assignedToId && <option value="" disabled>Unassigned</option>}
+                    {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                </div>
+                <button className="btn-secondary">Assign</button>
+              </form>
+            ) : (
+              <div>
+                <p className="label">Agent</p>
+                <p className="flex items-center gap-2 text-sm">{agent && <Initials name={agent.name} size="sm" />}{agent?.name ?? "Unassigned"}</p>
+              </div>
+            )}
+          </section>
+
+          <section className="card p-5">
+            <h2 className="mb-3 font-semibold">Details</h2>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <Detail label="Phone" value={formatPhone(lead.phone)} />
+              <Detail label="Email" value={lead.email ?? "—"} />
+              <Detail label="Looking to" value={PURPOSE_LABELS[lead.purpose]} />
+              <Detail label="Type" value={lead.propertyType ?? "Any"} />
+              <Detail label="Area" value={lead.area ?? "Any"} />
+              <Detail label="Bedrooms" value={lead.bedrooms != null ? String(lead.bedrooms) : "—"} />
+              <div className="col-span-2">
+                <Detail label="Budget" value={formatBudget(lead.budgetMin, lead.budgetMax, session.org.currency)} />
+              </div>
+              <Detail label="First response" value={lead.firstResponseAt ? responseTime(lead.createdAt, lead.firstResponseAt) : "Not yet"} />
+            </dl>
+          </section>
+
+          <section className="card p-5">
+            <h2 className="mb-3 font-semibold">Follow-ups</h2>
+            <ul className="space-y-2">
+              {leadTasks.map((t) => (
+                <li key={t.id} className="flex items-start gap-2">
+                  <form action={toggleTaskAction.bind(null, t.id)}>
+                    <button
+                      aria-label={t.done ? "Mark as not done" : "Mark as done"}
+                      className={`mt-0.5 h-4 w-4 rounded border ${t.done ? "border-brand bg-brand" : "border-slate-300 bg-white"}`}
+                    />
+                  </form>
+                  <div className="min-w-0 text-sm">
+                    <p className={t.done ? "text-slate-400 line-through" : ""}>{t.title}</p>
+                    <p className="text-xs text-slate-500">
+                      <span className={`mr-1 rounded px-1 ${PRIORITY_STYLES[t.priority]}`}>{t.priority}</span>
+                      due {timeAgo(t.dueAt)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+              {leadTasks.length === 0 && <li className="text-sm text-slate-500">No follow-ups yet.</li>}
+            </ul>
+            <form action={addTaskAction.bind(null, lead.id)} className="mt-4 space-y-2 border-t border-line pt-4">
+              <input name="title" required placeholder="e.g. Send Marina 2BR options" className="input" />
+              <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
+                <input name="dueAt" type="datetime-local" defaultValue={defaultDue} required className="input min-w-0" />
+                <select name="priority" defaultValue="medium" className="input">
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <button className="btn-secondary w-full">Add follow-up</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="truncate">{value}</dd>
+    </div>
+  );
+}
+
+function responseTime(created: Date, first: Date) {
+  const mins = Math.max(0, Math.round((first.getTime() - created.getTime()) / 60000));
+  return mins < 60 ? `${mins} min` : `${Math.round(mins / 60)} h`;
+}
+
+function toLocalInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
