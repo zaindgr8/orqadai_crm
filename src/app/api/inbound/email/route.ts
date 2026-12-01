@@ -4,8 +4,8 @@ import { findConnection, inboundDomain, logConfirmation, logFailure, receiveLead
 import { parseLeadEmail, type EmailIn } from "@/server/inbound/parse";
 
 /**
- * Inbound email webhook from the email provider (Postmark, SendGrid Inbound Parse, Mailgun
- * or a Cloudflare Email Worker). Each company's address is <token>@INBOUND_EMAIL_DOMAIN.
+ * Inbound email webhook from the email provider (Brevo inbound parsing, Postmark, SendGrid
+ * Inbound Parse, Mailgun or a Cloudflare Email Worker). Each company's address is <token>@INBOUND_EMAIL_DOMAIN.
  * Protected with INBOUND_EMAIL_SECRET, sent as ?secret=… or as the Basic auth password.
  */
 export const maxDuration = 30;
@@ -24,11 +24,30 @@ function authorised(req: NextRequest) {
 
 type Parsed = EmailIn & { recipients: string[] };
 
-async function read(req: NextRequest): Promise<Parsed | null> {
+type Mailbox = { Address?: string; Name?: string | null } | string;
+const addr = (m: Mailbox | null | undefined) => (typeof m === "string" ? m : (m?.Address ?? ""));
+const named = (m: Mailbox | null | undefined) => (typeof m === "string" ? m : m?.Name ? `${m.Name} <${m.Address ?? ""}>` : (m?.Address ?? ""));
+
+function brevoItem(i: Record<string, unknown>): Parsed {
+  const list = (k: string) => ((i[k] as Mailbox[] | undefined) ?? []).map(addr);
+  return {
+    from: named(i.From as Mailbox),
+    to: list("To").join(", "),
+    subject: String(i.Subject ?? ""),
+    text: String(i.RawTextBody ?? i.ExtractedMarkdownMessage ?? ""),
+    html: String(i.RawHtmlBody ?? ""),
+    replyTo: i.ReplyTo ? named(i.ReplyTo as Mailbox) : undefined,
+    recipients: [...list("Recipients"), ...list("To"), ...list("Cc")],
+  };
+}
+
+async function read(req: NextRequest): Promise<Parsed | Parsed[] | null> {
   const type = req.headers.get("content-type") ?? "";
   if (type.includes("json")) {
     const j = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!j) return null;
+    // Brevo inbound parsing: { items: [ … ] }, one or more emails per call
+    if (Array.isArray(j.items)) return (j.items as Record<string, unknown>[]).map(brevoItem);
     // Postmark
     if ("TextBody" in j || "HtmlBody" in j || "FromFull" in j) {
       const toFull = (j.ToFull as { Email?: string }[] | undefined) ?? [];
@@ -79,9 +98,15 @@ async function read(req: NextRequest): Promise<Parsed | null> {
 export async function POST(req: NextRequest) {
   if (!authorised(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const domain = inboundDomain();
-  const mail = await read(req);
-  if (!mail || !domain) return NextResponse.json({ ok: true, ignored: "unreadable or no inbound domain set" });
+  const read_ = await read(req);
+  if (!read_ || !domain) return NextResponse.json({ ok: true, ignored: "unreadable or no inbound domain set" });
+  let matched = 0;
+  for (const mail of Array.isArray(read_) ? read_ : [read_]) matched += await handle(mail, domain);
+  // Always 200 so the email provider doesn't retry endlessly.
+  return NextResponse.json({ ok: true, matched });
+}
 
+async function handle(mail: Parsed, domain: string) {
   const tokens = new Set<string>();
   for (const r of mail.recipients.join(",").split(/[,;]/)) {
     const m = r.trim().toLowerCase().match(/([a-z0-9._+-]+)@([a-z0-9.-]+)/);
@@ -95,6 +120,5 @@ export async function POST(req: NextRequest) {
     else if (result.kind === "failed") await logFailure(row.c, result.summary, result.detail);
     else await receiveLead(row.c, result.lead);
   }
-  // Always 200 so the email provider doesn't retry endlessly.
-  return NextResponse.json({ ok: true, matched: tokens.size });
+  return tokens.size;
 }

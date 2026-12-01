@@ -499,6 +499,33 @@ export const leadConnectionEvents = pgTable(
   (t) => [index("lead_connection_events_conn_idx").on(t.connectionId, t.createdAt)],
 );
 
+/**
+ * A company's own portal API credentials (Property Finder, Bayut/Dubizzle), entered by the
+ * company and stored encrypted. Devmate switches the connection on and marks it connected.
+ */
+export const portalCredentials = pgTable(
+  "portal_credentials",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** property_finder | bayut_dubizzle */
+    portal: text("portal").notNull(),
+    /** AES-256-GCM JSON of the fields the company entered. */
+    encrypted: text("encrypted").notNull(),
+    /** Last 4 characters of the main key, so people can tell it apart. */
+    hint: text("hint").notNull(),
+    /** received | connected | failed */
+    status: text("status").notNull().default("received"),
+    note: text("note"),
+    submittedById: uuid("submitted_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("portal_credentials_org_portal_idx").on(t.orgId, t.portal)],
+);
+
 export type LeadConnection = typeof leadConnections.$inferSelect;
 export type ConnectionKind = (typeof connectionKindEnum.enumValues)[number];
 export type SupportRequest = typeof supportRequests.$inferSelect;

@@ -5,7 +5,8 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/server/db";
 import { requirePlatformAdmin, requireUser } from "@/server/auth";
-import { INTEGRATIONS, integrationName } from "@/lib/integrations";
+import { INTEGRATIONS } from "@/lib/integrations";
+import { notifyDevmate } from "@/server/support";
 
 export type SupportFormState = { ok?: boolean; error?: string } | undefined;
 
@@ -35,21 +36,7 @@ export async function requestSupportAction(_: SupportFormState, formData: FormDa
     .limit(1);
   if (open && feature !== "support") return { ok: true };
 
-  await db.insert(schema.supportRequests).values({ orgId: session.org.id, userId: session.user.id, feature, message: message ?? null });
-
-  // Tell every Devmate admin in their own workspace.
-  const admins = await db.select({ id: schema.users.id, orgId: schema.users.orgId }).from(schema.users).where(and(eq(schema.users.isPlatformAdmin, true), eq(schema.users.isActive, true)));
-  if (admins.length) {
-    await db.insert(schema.notifications).values(
-      admins.map((a) => ({
-        orgId: a.orgId,
-        userId: a.id,
-        type: "system" as const,
-        title: `${session.org.name}: ${feature === "support" ? "support request" : `wants ${integrationName(feature)}`}`,
-        body: `${session.user.name} · ${session.user.email}${message ? ` · ${message.slice(0, 140)}` : ""}`,
-      })),
-    );
-  }
+  await notifyDevmate(session, feature, message ?? null);
   revalidatePath("/integrations");
   revalidatePath("/admin");
   return { ok: true };

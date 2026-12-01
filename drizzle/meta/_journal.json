@@ -50,6 +50,13 @@
       "when": 1796143190060,
       "tag": "0006_lead_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796146563772,
+      "tag": "0007_portal_credentials",
+      "breakpoints": true
     }
   ]
 }

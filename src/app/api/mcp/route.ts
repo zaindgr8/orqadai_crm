@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { authenticateBearer } from "@/server/mcp/auth";
+import { authenticateBearer, tokenProblem } from "@/server/mcp/auth";
 import { callTool, isReadOnlyTool, listTools, SERVER_INSTRUCTIONS } from "@/server/mcp/tools";
 
 /**
@@ -16,9 +16,10 @@ type RpcRequest = { jsonrpc: "2.0"; id?: string | number | null; method: string;
 const rpcError = (id: RpcRequest["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
 export async function POST(req: NextRequest) {
-  const session = await authenticateBearer(req.headers.get("authorization"));
+  const header = req.headers.get("authorization") ?? (req.headers.get("x-api-key") ? `Bearer ${req.headers.get("x-api-key")}` : null);
+  const session = await authenticateBearer(header);
   if (!session) {
-    return NextResponse.json(rpcError(null, -32001, "Unauthorized. Create a token in PropMate → Settings → AI assistant and send it as 'Authorization: Bearer <token>'."), {
+    return NextResponse.json(rpcError(null, -32001, `Unauthorized. ${tokenProblem(header)}`), {
       status: 401,
       headers: { "WWW-Authenticate": 'Bearer realm="PropMate MCP"' },
     });

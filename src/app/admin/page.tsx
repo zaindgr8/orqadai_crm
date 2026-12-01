@@ -6,6 +6,7 @@ import { requirePlatformAdmin } from "@/server/auth";
 import { formatMoney, nowMs, ORG_STATUS_LABELS } from "@/lib/labels";
 import { approveOrgAction, suspendOrgAction } from "./actions";
 import { resolveSupportRequestAction } from "@/app/(app)/support-actions";
+import { setPortalKeyStatusAction } from "@/app/(app)/integrations/portal-key-actions";
 import { integrationName } from "@/lib/integrations";
 import { fmtDate, StatusPill } from "./ui";
 
@@ -38,6 +39,13 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     .leftJoin(schema.users, eq(schema.users.id, R.userId))
     .where(eq(R.status, "open"))
     .orderBy(desc(R.createdAt))
+    .limit(50);
+
+  const keys = await db
+    .select({ k: schema.portalCredentials, org: schema.organizations.name, orgId: schema.organizations.id })
+    .from(schema.portalCredentials)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.portalCredentials.orgId))
+    .orderBy(desc(schema.portalCredentials.updatedAt))
     .limit(50);
 
   const all = filter === "all" ? rows : await db.select({ status: O.status, seats: O.seats, annualPrice: O.annualPrice, accessUntil: O.accessUntil }).from(O);
@@ -93,6 +101,42 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                 <form action={resolveSupportRequestAction.bind(null, r.id)}>
                   <button className="btn-secondary h-8 px-3 text-xs">Mark done</button>
                 </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {keys.length > 0 && (
+        <section className="card mt-6 p-5">
+          <h2 className="font-semibold">Portal API keys from companies</h2>
+          <p className="text-xs text-slate-500">Stored encrypted. Switch each connection on, then mark it connected so the company sees it.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {keys.map(({ k, org, orgId }) => (
+              <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p>
+                    <Link href={`/admin/${orgId}`} className="font-medium hover:text-brand">{org}</Link> · {k.portal === "property_finder" ? "Property Finder" : "Bayut / Dubizzle"} · key ending{" "}
+                    <span className="font-mono">{k.hint}</span>
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {k.status === "connected" ? "Connected" : k.status === "failed" ? "Not working" : "Waiting to be switched on"} · {fmtDate(k.updatedAt)}
+                    {k.note ? ` · ${k.note}` : ""}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  {k.status !== "connected" && (
+                    <form action={setPortalKeyStatusAction.bind(null, k.id, "connected")}>
+                      <button className="btn-primary h-8 px-3 text-xs">Mark connected</button>
+                    </form>
+                  )}
+                  {k.status !== "failed" && (
+                    <form action={setPortalKeyStatusAction.bind(null, k.id, "failed")} className="flex gap-1">
+                      <input name="note" placeholder="Why (shown to company)" className="input h-8 w-44 text-xs" />
+                      <button className="btn-secondary h-8 px-3 text-xs">Not working</button>
+                    </form>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

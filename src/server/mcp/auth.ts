@@ -17,9 +17,22 @@ export function newToken() {
   return { token, hash: hashToken(token), prefix: token.slice(0, 14) };
 }
 
+/** Pull a pm_pat_ token out of a header value, forgiving spacing, quotes and "bearer" case. */
+export function extractToken(header: string | null | undefined) {
+  const v = header?.trim().replace(/^bearer\s+/i, "").trim().replace(/^["']|["']$/g, "");
+  return v && /^pm_pat_[A-Za-z0-9_-]{20,}$/.test(v) ? v : null;
+}
+
+/** Why a token was refused, in words an AI client or developer can act on. */
+export function tokenProblem(header: string | null | undefined) {
+  if (!header?.trim()) return "No token was sent. Send it as the header 'Authorization: Bearer pm_pat_…'.";
+  if (!extractToken(header)) return "The header doesn't contain a PropMate token. It should be 'Authorization: Bearer pm_pat_…' with the whole token and nothing else.";
+  return "This token isn't recognised: it may be mistyped, cut short or turned off. Create a new one in PropMate → Settings → Connect outside AI apps.";
+}
+
 /** Resolve "Authorization: Bearer pm_pat_…" to a signed-in user, or null. */
 export async function authenticateBearer(header: string | null): Promise<TokenSession | null> {
-  const token = header?.match(/^Bearer\s+(pm_pat_[A-Za-z0-9_-]{20,})$/)?.[1];
+  const token = extractToken(header);
   if (!token) return null;
   const [row] = await db
     .select({ token: schema.apiTokens, user: schema.users, org: schema.organizations })
