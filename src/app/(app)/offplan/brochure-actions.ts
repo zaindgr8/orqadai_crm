@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requireUser } from "@/server/auth";
 import { getAccessibleLead } from "@/server/leads/access";
-import { SECTIONS, signBrochure } from "@/server/brochure";
+import { saveBrochure, SECTIONS, signBrochure, type Brochure } from "@/server/brochure";
 
 const opt = (max: number) =>
   z
@@ -28,55 +28,74 @@ const Input = z.object({
 });
 export type BrochureInput = z.input<typeof Input>;
 
-/** Signs the agent's choices into a shareable link token. */
+function toBrochure(session: Awaited<ReturnType<typeof requireUser>>, reellyId: number, d: z.output<typeof Input>): Brochure {
+  return {
+    o: session.org.id,
+    u: session.user.id,
+    p: reellyId,
+    n: d.name,
+    ph: d.phone,
+    e: d.email,
+    f: d.forClient,
+    t: d.headline,
+    m: d.note,
+    c: d.currency,
+    s: d.sections.join(""),
+    i: d.cover || undefined,
+    at: Math.floor(Date.now() / 1000),
+  };
+}
+
+/** Signs the agent's choices into a token for the live preview (nothing is stored). */
 export async function brochureTokenAction(reellyId: number, input: BrochureInput): Promise<{ token?: string; error?: string }> {
   const session = await requireUser();
   const parsed = Input.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details" };
   if (!Number.isInteger(reellyId) || reellyId <= 0) return { error: "Unknown project" };
-  const d = parsed.data;
-  return {
-    token: signBrochure({
-      o: session.org.id,
-      u: session.user.id,
-      p: reellyId,
-      n: d.name,
-      ph: d.phone,
-      e: d.email,
-      f: d.forClient,
-      t: d.headline,
-      m: d.note,
-      c: d.currency,
-      s: d.sections.join(""),
-      i: d.cover || undefined,
-      at: Math.floor(Date.now() / 1000),
-    }),
-  };
+  return { token: signBrochure(toBrochure(session, reellyId, parsed.data)) };
 }
 
-/** Records on the lead's timeline that the brochure went out on WhatsApp. */
-export async function logBrochureSentAction(leadId: string, projectName: string, url: string) {
+/**
+ * The tracked short link to share. With a lead, opens are logged on that lead's timeline and the
+ * send itself is logged as a WhatsApp touch.
+ */
+export async function shareBrochureAction(
+  reellyId: number,
+  projectName: string,
+  input: BrochureInput,
+  leadId?: string,
+): Promise<{ code?: string; error?: string }> {
   const session = await requireUser();
-  const lead = await getAccessibleLead(session, leadId);
-  if (!lead) return;
-  const now = new Date();
-  await db.transaction(async (tx) => {
-    await tx.insert(schema.activities).values({
-      orgId: session.org.id,
-      leadId: lead.id,
-      userId: session.user.id,
-      type: "whatsapp",
-      body: `Sent brochure: ${projectName}\n${url}`,
-      meta: { brochure: true },
+  const parsed = Input.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details" };
+  if (!Number.isInteger(reellyId) || reellyId <= 0) return { error: "Unknown project" };
+  const lead = leadId ? await getAccessibleLead(session, leadId) : null;
+  if (leadId && !lead) return { error: "Lead not found" };
+
+  const name = projectName.slice(0, 120);
+  const code = await saveBrochure(toBrochure(session, reellyId, parsed.data), name, lead?.id ?? null);
+
+  if (lead) {
+    const now = new Date();
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.activities).values({
+        orgId: session.org.id,
+        leadId: lead.id,
+        userId: session.user.id,
+        type: "whatsapp",
+        body: `Sent brochure: ${name}`,
+        meta: { brochure: code },
+      });
+      await tx
+        .update(schema.leads)
+        .set({
+          lastActivityAt: now,
+          updatedAt: now,
+          firstResponseAt: lead.firstResponseAt ?? now,
+          status: lead.status === "new" ? "contacted" : lead.status,
+        })
+        .where(eq(schema.leads.id, lead.id));
     });
-    await tx
-      .update(schema.leads)
-      .set({
-        lastActivityAt: now,
-        updatedAt: now,
-        firstResponseAt: lead.firstResponseAt ?? now,
-        status: lead.status === "new" ? "contacted" : lead.status,
-      })
-      .where(eq(schema.leads.id, lead.id));
-  });
+  }
+  return { code };
 }

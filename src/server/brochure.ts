@@ -1,10 +1,12 @@
 import "server-only";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
+import { db, schema } from "./db";
 
 /**
- * Agent-branded brochures are shared as signed links: everything the agent chose (contact
- * details, note, sections) travels inside the link, signed so nobody can alter it or point
- * it at another company. No table needed, and each link keeps working while the agent is active.
+ * Agent-branded brochures. Shared links are short codes (/b/{code}) backed by the brochures
+ * table, so every open is recorded and traced to the lead it was sent to. The live preview in
+ * the builder uses signed tokens instead (/b/{token}), so typing never creates rows.
  */
 export const SECTIONS = {
   g: "Photo gallery",
@@ -62,3 +64,82 @@ export function readBrochure(token: string): Brochure | null {
 }
 
 export const USD_PEG = 3.6725;
+
+const ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function newCode(len = 8) {
+  const bytes = randomBytes(len);
+  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+}
+
+/** The short link for these settings (and lead), reusing an existing one when nothing changed. */
+export async function saveBrochure(b: Brochure, projectName: string, leadId: string | null) {
+  const { at: _at, ...settings } = b;
+  void _at;
+  const fingerprint = createHash("sha256").update(JSON.stringify({ settings, leadId })).digest("base64url").slice(0, 32);
+  const B = schema.brochures;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [row] = await db
+      .insert(B)
+      .values({ orgId: b.o, userId: b.u, leadId, code: newCode(), reellyProjectId: b.p, projectName, settings, fingerprint })
+      .onConflictDoNothing()
+      .returning({ code: B.code });
+    if (row) return row.code;
+    const [existing] = await db.select({ code: B.code }).from(B).where(and(eq(B.userId, b.u), eq(B.fingerprint, fingerprint))).limit(1);
+    if (existing) return existing.code;
+    // Otherwise the random code collided; try another.
+  }
+  throw new Error("Could not create a brochure link");
+}
+
+export async function brochureByCode(code: string) {
+  if (!/^[A-Za-z0-9]{6,16}$/.test(code)) return null;
+  const [row] = await db.select().from(schema.brochures).where(eq(schema.brochures.code, code)).limit(1);
+  if (!row) return null;
+  return { row, b: { ...(row.settings as Omit<Brochure, "at">), at: Math.floor(row.createdAt.getTime() / 1000) } as Brochure };
+}
+
+/** Link-preview fetchers (WhatsApp, Facebook, Slack…) are not the client opening it. */
+export function isPreviewBot(ua: string) {
+  return !ua || /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord|skype|linkedin|twitter|embedly|vercel|headless|curl|wget|python|node-fetch/i.test(ua);
+}
+
+/** Open notifications and timeline entries at most once per half hour per brochure. */
+const QUIET_MS = 30 * 60 * 1000;
+
+export async function recordBrochureView(row: schema.Brochure, ua: string) {
+  const now = new Date();
+  const device = /mobile|android|iphone|ipad/i.test(ua) ? "mobile" : "desktop";
+  const loud = !row.lastViewedAt || now.getTime() - row.lastViewedAt.getTime() > QUIET_MS;
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.brochureViews).values({ brochureId: row.id, device, viewedAt: now });
+    const [{ views }] = await tx
+      .update(schema.brochures)
+      .set({ views: sql`${schema.brochures.views} + 1`, lastViewedAt: now })
+      .where(eq(schema.brochures.id, row.id))
+      .returning({ views: schema.brochures.views });
+    if (!loud) return;
+
+    let who = "Someone";
+    if (row.leadId) {
+      const [lead] = await tx.select({ name: schema.leads.name }).from(schema.leads).where(eq(schema.leads.id, row.leadId)).limit(1);
+      if (lead) {
+        who = lead.name;
+        await tx.insert(schema.activities).values({
+          orgId: row.orgId,
+          leadId: row.leadId,
+          type: "brochure_view",
+          body: null,
+          meta: { project: row.projectName, views, device, code: row.code },
+        });
+      }
+    }
+    await tx.insert(schema.notifications).values({
+      orgId: row.orgId,
+      userId: row.userId,
+      type: "brochure_view",
+      title: `${who} opened your ${row.projectName} brochure`,
+      body: views > 1 ? `Opened ${views} times so far, on ${device}. A good moment to call.` : `First open, on ${device}. A good moment to call.`,
+      leadId: row.leadId,
+    });
+  });
+}

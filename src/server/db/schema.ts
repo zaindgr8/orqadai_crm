@@ -59,6 +59,7 @@ export const activityTypeEnum = pgEnum("activity_type", [
   "whatsapp",
   "email",
   "viewing",
+  "brochure_view",
 ]);
 
 export const priorityEnum = pgEnum("priority", ["high", "medium", "low"]);
@@ -77,7 +78,7 @@ export const lostReasonEnum = pgEnum("lost_reason", [
   "other",
 ]);
 
-export const notificationTypeEnum = pgEnum("notification_type", ["new_lead", "assigned", "task_due", "system"]);
+export const notificationTypeEnum = pgEnum("notification_type", ["new_lead", "assigned", "task_due", "system", "brochure_view"]);
 
 export const listingPurposeEnum = pgEnum("listing_purpose", ["sale", "rent"]);
 export const listingStatusEnum = pgEnum("listing_status", ["draft", "live", "reserved", "sold", "rented", "archived"]);
@@ -661,6 +662,54 @@ export const deals = pgTable(
   (t) => [index("deals_org_stage_idx").on(t.orgId, t.stage), index("deals_org_agent_idx").on(t.orgId, t.agentId, t.bookedAt)],
 );
 
+/**
+ * Agent-branded brochures behind short links (/b/{code}). One row per agent + project +
+ * settings (+ lead, when sent to one), so opens can be traced back to the client.
+ */
+export const brochures = pgTable(
+  "brochures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    code: text("code").notNull().unique(),
+    reellyProjectId: integer("reelly_project_id").notNull(),
+    projectName: text("project_name").notNull(),
+    /** What the agent chose: contact details, note, sections, currency, cover. */
+    settings: jsonb("settings").$type<Record<string, unknown>>().notNull(),
+    /** Hash of settings + lead, so sharing the same brochure twice reuses one link. */
+    fingerprint: text("fingerprint").notNull(),
+    views: integer("views").notNull().default(0),
+    lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("brochures_user_project_idx").on(t.userId, t.reellyProjectId),
+    index("brochures_lead_idx").on(t.leadId),
+    uniqueIndex("brochures_fingerprint_idx").on(t.userId, t.fingerprint),
+  ],
+);
+
+export const brochureViews = pgTable(
+  "brochure_views",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brochureId: uuid("brochure_id")
+      .notNull()
+      .references(() => brochures.id, { onDelete: "cascade" }),
+    /** "mobile" or "desktop", from the browser. */
+    device: text("device"),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("brochure_views_brochure_idx").on(t.brochureId, t.viewedAt)],
+);
+
+export type Brochure = typeof brochures.$inferSelect;
 export type Deal = typeof deals.$inferSelect;
 export type DealStage = (typeof dealStageEnum.enumValues)[number];
 export type DealType = (typeof dealTypeEnum.enumValues)[number];

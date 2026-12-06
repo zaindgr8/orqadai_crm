@@ -47,6 +47,7 @@ const ACTIVITY_ICONS: Record<schema.Activity["type"], string> = {
   whatsapp: "✆",
   email: "✉",
   viewing: "⌂",
+  brochure_view: "◉",
 };
 
 export default async function LeadPage({ params, searchParams }: PageProps<"/leads/[id]">) {
@@ -114,7 +115,11 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
         return `${m.direction === "incoming" ? "Incoming" : "Outgoing"} call · ${CALL_OUTCOME_LABELS[outcome]}${mins > 0 ? ` · ${mins < 1 ? "<1" : Math.round(mins)} min` : ""}`;
       }
       case "whatsapp":
-        return "WhatsApp logged";
+        return m.brochure ? "Brochure sent on WhatsApp" : "WhatsApp logged";
+      case "brochure_view": {
+        const n = Number(m.views ?? 1);
+        return `Opened your ${m.project ?? "project"} brochure${n > 1 ? ` (${n} opens)` : ""}${m.device ? ` on ${m.device}` : ""}`;
+      }
       case "email":
         return "Email logged";
       case "viewing":
@@ -230,13 +235,13 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
             <ol className="space-y-4">
               {timeline.map(({ activity: a, userName }) => (
                 <li key={a.id} className="flex gap-3">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm">
+                  <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm ${a.type === "brochure_view" ? "bg-coral-soft text-coral-dark" : "bg-canvas"}`}>
                     {ACTIVITY_ICONS[a.type]}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm">
                       <span className="font-medium">{describe(a)}</span>
-                      <span className="text-slate-500"> · {userName ?? "System"} · {timeAgo(a.createdAt)}</span>
+                      <span className="text-slate-500"> · {userName ?? (a.type === "brochure_view" ? "Client" : "System")} · {timeAgo(a.createdAt)}</span>
                     </p>
                     {a.body && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{a.body}</p>}
                   </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { brochureTokenAction, logBrochureSentAction } from "../../brochure-actions";
+import { useRouter } from "next/navigation";
+import { brochureTokenAction, shareBrochureAction } from "../../brochure-actions";
 
 type Section = { key: "g" | "k" | "p" | "u" | "l" | "a"; label: string };
 type Lead = { id: string; name: string; phone: string };
@@ -14,8 +15,10 @@ export function BrochureBuilder({
   defaults,
   sections,
   leads,
+  shared,
 }: {
   project: { id: number; name: string; photos: string[] };
+  shared: { code: string; leadId: string | null; leadName: string | null; views: number; lastViewed: string | null; created: string }[];
   defaults: Me & { currency: "AED" | "USD" };
   sections: Section[];
   leads: Lead[];
@@ -31,7 +34,10 @@ export function BrochureBuilder({
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [lastShare, setLastShare] = useState<{ url: string; key: string } | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [pending, start] = useTransition();
+  const router = useRouter();
 
   // Agents type their details once; reuse them on the next brochure.
   useEffect(() => {
@@ -49,7 +55,7 @@ export function BrochureBuilder({
     [me, forClient, headline, note, currency, picked, cover],
   );
 
-  // Re-sign the link shortly after the agent stops typing; the preview follows it.
+  // Re-sign the preview shortly after the agent stops typing.
   useEffect(() => {
     const t = setTimeout(() => {
       start(async () => {
@@ -68,21 +74,50 @@ export function BrochureBuilder({
     return () => clearTimeout(t);
   }, [input, me, project.id]);
 
-  const url = token && typeof window !== "undefined" ? `${window.location.origin}/b/${token}` : "";
-  const message = (name?: string) =>
-    `${name ? `Hi ${name.split(" ")[0]}, ` : ""}here is the brochure for *${project.name}* with prices, payment plan and floor plans:\n${url}\n\n${me.name}${me.phone ? `\n${me.phone}` : ""}`;
+  const ready = !!token && !error;
+  // A changed brochure gets a new link, so only show the one made from the current settings.
+  const inputKey = JSON.stringify(input);
+  const shareUrl = lastShare?.key === inputKey ? lastShare.url : null;
+  const message = (link: string, name?: string) =>
+    `${name ? `Hi ${name.split(" ")[0]}, ` : ""}here is the brochure for *${project.name}* with prices, payment plan and floor plans:\n${link}\n\n${me.name}${me.phone ? `\n${me.phone}` : ""}`;
   const lead = leads.find((l) => l.id === leadId);
 
-  async function copy() {
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
-
-  function sendToLead() {
-    if (!lead || !url) return;
-    window.open(`https://wa.me/${lead.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message(lead.name))}`, "_blank", "noopener");
-    void logBrochureSentAction(lead.id, project.name, url);
+  /**
+   * Every share goes through a tracked short link. A tab is opened straight away (browsers block
+   * pop-ups opened after a wait) and pointed at WhatsApp or the brochure once the link exists.
+   */
+  async function share(kind: "copy" | "whatsapp" | "pdf" | "open" | "lead") {
+    if (!ready || sharing || (kind === "lead" && !lead)) return;
+    const tab = kind === "copy" ? null : window.open("about:blank", "_blank");
+    setSharing(true);
+    try {
+      const res = await shareBrochureAction(project.id, project.name, input, kind === "lead" ? lead!.id : undefined);
+      if (!res.code) {
+        tab?.close();
+        setError(res.error ?? "Could not create the link");
+        return;
+      }
+      const link = `${window.location.origin}/b/${res.code}`;
+      if (kind !== "lead") setLastShare({ url: link, key: inputKey });
+      if (kind === "copy") {
+        await navigator.clipboard.writeText(link).catch(() => {});
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      } else if (tab) {
+        tab.opener = null;
+        tab.location.href =
+          kind === "whatsapp"
+            ? `https://wa.me/?text=${encodeURIComponent(message(link))}`
+            : kind === "lead"
+              ? `https://wa.me/${lead!.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message(link, lead!.name))}`
+              : kind === "pdf"
+                ? `${link}?print=1`
+                : link;
+      }
+      router.refresh();
+    } finally {
+      setSharing(false);
+    }
   }
 
   const toggle = (k: string) => setPicked((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
@@ -155,12 +190,15 @@ export function BrochureBuilder({
       <div className="min-w-0 space-y-4">
         <section className="card space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-primary" disabled={!url} onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
-            <a className={`btn-secondary ${url ? "" : "pointer-events-none opacity-50"}`} href={url ? `https://wa.me/?text=${encodeURIComponent(message())}` : undefined} target="_blank" rel="noreferrer">Share on WhatsApp</a>
-            <a className={`btn-secondary ${url ? "" : "pointer-events-none opacity-50"}`} href={url ? `${url}?print=1` : undefined} target="_blank" rel="noreferrer">Save as PDF</a>
-            <a className={`btn-secondary ${url ? "" : "pointer-events-none opacity-50"}`} href={url || undefined} target="_blank" rel="noreferrer">Open</a>
-            <span className="ml-auto text-xs text-slate-500">{pending ? "Updating…" : error ? <span className="text-coral">{error}</span> : url ? "Ready to share" : ""}</span>
+            <button type="button" className="btn-primary" disabled={!ready || sharing} onClick={() => share("copy")}>{copied ? "Link copied" : "Copy link"}</button>
+            <button type="button" className="btn-secondary" disabled={!ready || sharing} onClick={() => share("whatsapp")}>Share on WhatsApp</button>
+            <button type="button" className="btn-secondary" disabled={!ready || sharing} onClick={() => share("pdf")}>Save as PDF</button>
+            <button type="button" className="btn-secondary" disabled={!ready || sharing} onClick={() => share("open")}>Open</button>
+            <span className="ml-auto text-xs text-slate-500">{pending || sharing ? "Updating…" : error ? <span className="text-coral">{error}</span> : ready ? "Ready to share" : ""}</span>
           </div>
+          {shareUrl && (
+            <p className="truncate rounded-lg bg-canvas px-3 py-2 font-mono text-xs text-slate-600">{shareUrl}</p>
+          )}
           {leads.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
               <span className="text-sm text-slate-600">Send to a lead:</span>
@@ -168,11 +206,33 @@ export function BrochureBuilder({
                 <option value="">Choose a lead…</option>
                 {leads.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
-              <button type="button" className="btn-secondary h-9" disabled={!lead || !url} onClick={sendToLead}>Send on WhatsApp</button>
-              <span className="text-xs text-slate-500">Logged on the lead&apos;s timeline.</span>
+              <button type="button" className="btn-secondary h-9" disabled={!lead || !ready || sharing} onClick={() => share("lead")}>Send on WhatsApp</button>
+              <span className="text-xs text-slate-500">You&apos;ll be notified when they open it.</span>
             </div>
           )}
         </section>
+
+        {shared.length > 0 && (
+          <section className="card overflow-x-auto p-4">
+            <h2 className="mb-2 font-semibold">Shared brochures</h2>
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="text-left text-[11px] uppercase tracking-wide text-slate-400">
+                <tr><th className="pb-2 font-medium">Sent to</th><th className="pb-2 font-medium">Opens</th><th className="pb-2 font-medium">Last opened</th><th className="pb-2 font-medium">Shared</th><th className="pb-2" /></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {shared.map((x) => (
+                  <tr key={x.code}>
+                    <td className="py-2">{x.leadId ? <a href={`/leads/${x.leadId}`} className="font-medium hover:underline">{x.leadName}</a> : <span className="text-slate-500">Anyone with the link</span>}</td>
+                    <td className="py-2 tabular-nums">{x.views > 0 ? <span className="rounded-full bg-coral-soft px-2 py-0.5 text-xs font-semibold text-coral-dark">{x.views}</span> : <span className="text-slate-400">0</span>}</td>
+                    <td className="py-2 text-slate-600">{x.lastViewed ?? "Not yet"}</td>
+                    <td className="py-2 text-slate-500">{x.created}</td>
+                    <td className="py-2 text-right"><a href={`/b/${x.code}`} target="_blank" rel="noreferrer" className="text-xs text-brand hover:underline">Open</a></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
 
         <div className="overflow-hidden rounded-xl border border-line bg-white">
           {token ? (

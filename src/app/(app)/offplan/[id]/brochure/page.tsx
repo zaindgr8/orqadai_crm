@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, desc, isNotNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, isNotNull, notInArray } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requireUser } from "@/server/auth";
 import { leadScope } from "@/server/leads/access";
 import { areaName, getReellyKey, projectGallery, ReellyError, reellyProject, type ReellyProjectDetail } from "@/server/reelly";
 import { SECTIONS } from "@/server/brochure";
+import { timeAgo } from "@/lib/labels";
 import { BrochureBuilder } from "./builder";
 
 export const metadata: Metadata = { title: "Create brochure" };
@@ -34,6 +35,15 @@ export default async function BrochureBuilderPage({ params }: PageProps<"/offpla
     .where(and(leadScope(session), notInArray(L.status, ["won", "lost"]), isNotNull(L.phone)))
     .orderBy(desc(L.updatedAt))
     .limit(300);
+
+  const B = schema.brochures;
+  const shared = await db
+    .select({ code: B.code, leadId: B.leadId, leadName: L.name, views: B.views, lastViewedAt: B.lastViewedAt, createdAt: B.createdAt })
+    .from(B)
+    .leftJoin(L, eq(L.id, B.leadId))
+    .where(and(eq(B.userId, session.user.id), eq(B.reellyProjectId, reellyId)))
+    .orderBy(desc(B.createdAt))
+    .limit(20);
 
   // Only offer sections this project has data for.
   const has: Record<string, boolean> = {
@@ -64,6 +74,14 @@ export default async function BrochureBuilderPage({ params }: PageProps<"/offpla
           currency: session.org.currency === "USD" ? "USD" : "AED",
         }}
         sections={sections}
+        shared={shared.map((x) => ({
+          code: x.code,
+          leadId: x.leadId,
+          leadName: x.leadName,
+          views: x.views,
+          lastViewed: x.lastViewedAt ? timeAgo(x.lastViewedAt) : null,
+          created: timeAgo(x.createdAt),
+        }))}
         leads={leads.map((l) => ({ id: l.id, name: l.name, phone: l.phone! }))}
       />
     </>

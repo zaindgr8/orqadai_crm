@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
-import { readBrochure, USD_PEG, type Brochure } from "@/server/brochure";
+import { getCurrentUser } from "@/server/auth";
+import { brochureByCode, isPreviewBot, readBrochure, recordBrochureView, USD_PEG, type Brochure } from "@/server/brochure";
 import {
   areaName,
   bedsLabel,
@@ -20,11 +23,13 @@ import { OffplanMap } from "@/app/(app)/offplan/offplan-map";
 import { PrintButton } from "./print-button";
 
 /**
- * The client-facing brochure behind an agent's signed link. No login: the signature is the
- * permission. It stops working if the agent is deactivated or the company loses access.
+ * The client-facing brochure. No login: a short code from the brochures table (tracked), or a
+ * signed token (the builder's live preview, never tracked). It stops working if the agent is
+ * deactivated or the company loses access.
  */
-async function load(token: string) {
-  const b = readBrochure(token);
+async function load(param: string) {
+  const saved = param.includes(".") ? null : await brochureByCode(param);
+  const b = saved?.b ?? (param.includes(".") ? readBrochure(param) : null);
   if (!b) return null;
   const [row] = await db
     .select({ user: schema.users, org: schema.organizations })
@@ -37,7 +42,7 @@ async function load(token: string) {
   if (!conn) return null;
   try {
     const p = await reellyProject(conn.key, b.p);
-    return { b, p, user: row.user, org: row.org };
+    return { b, p, user: row.user, org: row.org, saved: saved?.row ?? null };
   } catch {
     return null;
   }
@@ -73,9 +78,16 @@ function range(a: number | null, b: number | null, f: (n: number) => string) {
 export default async function BrochurePage({ params, searchParams }: PageProps<"/b/[token]">) {
   const data = await load((await params).token);
   if (!data) notFound();
-  const { b, p, user, org } = data;
+  const { b, p, user, org, saved } = data;
   const sp = await searchParams;
   const preview = sp.preview === "1";
+
+  // Count real client opens: not link-preview bots, not the agent's own company checking it.
+  if (saved && !preview) {
+    const ua = (await headers()).get("user-agent") ?? "";
+    const viewer = await getCurrentUser();
+    if (!isPreviewBot(ua) && viewer?.org.id !== saved.orgId) after(() => recordBrochureView(saved, ua));
+  }
   const show = (k: string) => b.s.includes(k);
 
   const photos = projectGallery(p, 7);
