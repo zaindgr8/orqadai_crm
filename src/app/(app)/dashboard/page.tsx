@@ -174,6 +174,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         ))}
       </section>
 
+      {/* Revenue: commission from deals */}
+      <RevenuePanel d={d} currency={currency} rangeLabel={rangeLabel} />
+
       {/* Today: what to work on */}
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Hottest leads" subtitle="Call these first" icon="flame" className="xl:col-span-2">
@@ -206,14 +209,18 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
       <div className="grid gap-6 xl:grid-cols-3">
         {manager && (
-          <Card title="Team" subtitle="Ranked by deals closed" icon="trophy" className="xl:col-span-2">
-            <Leaderboard rows={d.team} />
+          <Card title="Top closers" subtitle="Ranked by commission booked" icon="trophy" className="xl:col-span-2">
+            <Leaderboard rows={d.team} currency={currency} />
           </Card>
         )}
         <Card title="Latest activity" subtitle="Across your leads" icon="activity" className={manager ? "" : "xl:col-span-3"}>
           <ActivityFeed items={d.recent} />
         </Card>
       </div>
+
+      <Card title="Agent talk time" subtitle={`Calls logged · ${rangeLabel}`} icon="phone">
+        <TalkTime rows={d.talk} />
+      </Card>
     </div>
   );
 }
@@ -551,12 +558,12 @@ function SpeedRing({ value, avg, contacted }: { value: number; avg: number | nul
   );
 }
 
-function Leaderboard({ rows }: { rows: DashboardData["team"] }) {
+function Leaderboard({ rows, currency }: { rows: DashboardData["team"]; currency: string }) {
   const active = rows.filter((r) => r.role !== "owner" || r.leads > 0);
   if (!active.length) return <Empty>Add agents in Settings to see who is closing.</Empty>;
   return (
     <div className="-mx-2 overflow-x-auto">
-      <table className="w-full min-w-[560px] text-sm">
+      <table className="w-full min-w-[640px] text-sm">
         <thead>
           <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400">
             <th className="px-2 pb-2 font-medium">Agent</th>
@@ -564,6 +571,7 @@ function Leaderboard({ rows }: { rows: DashboardData["team"] }) {
             <th className="px-2 pb-2 text-right font-medium">Called</th>
             <th className="px-2 pb-2 text-right font-medium">Visits</th>
             <th className="px-2 pb-2 text-right font-medium">Closed</th>
+            <th className="px-2 pb-2 text-right font-medium">Commission</th>
             <th className="px-2 pb-2 text-right font-medium">Response</th>
             <th className="px-2 pb-2 text-right font-medium">Pending</th>
           </tr>
@@ -573,7 +581,7 @@ function Leaderboard({ rows }: { rows: DashboardData["team"] }) {
             <tr key={r.id} className="hover:bg-canvas">
               <td className="px-2 py-2.5">
                 <Link href={{ query: { agent: r.id } }} className="flex items-center gap-2.5 hover:underline">
-                  <span className={`w-4 text-center text-xs font-semibold ${i === 0 && r.won > 0 ? "text-brand" : "text-slate-400"}`}>{i + 1}</span>
+                  <span className={`w-4 text-center text-xs font-semibold ${i === 0 && (r.won > 0 || r.revenue > 0) ? "text-brand" : "text-slate-400"}`}>{i + 1}</span>
                   <Initials name={r.name} size="sm" />
                   <span className="truncate font-medium">{r.name}</span>
                 </Link>
@@ -582,6 +590,7 @@ function Leaderboard({ rows }: { rows: DashboardData["team"] }) {
               <td className="px-2 py-2.5 text-right tabular-nums text-slate-500">{pct(r.contacted, r.leads)}%</td>
               <td className="px-2 py-2.5 text-right tabular-nums">{r.visits}</td>
               <td className="px-2 py-2.5 text-right font-semibold tabular-nums">{r.won}</td>
+              <td className="px-2 py-2.5 text-right tabular-nums">{r.revenue ? formatMoney(r.revenue, currency) : "—"}</td>
               <td className="px-2 py-2.5 text-right tabular-nums text-slate-500">{formatDuration(r.avgResponse)}</td>
               <td className="px-2 py-2.5 text-right">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${r.pending > 5 ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{r.pending}</span>
@@ -592,6 +601,115 @@ function Leaderboard({ rows }: { rows: DashboardData["team"] }) {
       </table>
     </div>
   );
+}
+
+function RevenuePanel({ d, currency, rangeLabel }: { d: DashboardData; currency: string; rangeLabel: string }) {
+  const r = d.revenue;
+  const periods = [
+    { label: "Today", v: r.today },
+    { label: "Last 7 days", v: r.d7 },
+    { label: "Last 30 days", v: r.d30 },
+    { label: "This quarter", v: r.quarter },
+  ];
+  const change = delta(r.inRange, d.revenuePrev);
+  const stages = [
+    { label: "Booked", n: r.booked, amt: r.bookedAmt, cls: "bg-sand" },
+    { label: "Invoiced", n: r.invoiced, amt: r.invoicedAmt, cls: "bg-amber-200" },
+    { label: "Collected", n: r.collected, amt: r.collectedAmt, cls: "bg-brand" },
+  ];
+  const stageTotal = Math.max(1, r.bookedAmt + r.invoicedAmt + r.collectedAmt);
+  return (
+    <section className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
+      <Link href="/deals" className="checker relative overflow-hidden rounded-xl bg-brand-dark p-5 text-white transition hover:opacity-95">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-mint">Commission earned</p>
+        <p className="mt-2 font-display text-3xl font-bold tabular-nums">{formatMoney(r.total, currency)}</p>
+        <p className="mt-1 text-xs text-white/70">All deals to date</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full bg-white/15 px-2 py-0.5 tabular-nums">{formatMoney(r.inRange, currency)} {rangeLabel}</span>
+          {change.text && <span className={`rounded-full px-2 py-0.5 ${change.up ? "bg-mint text-ink" : change.up === false ? "bg-coral text-white" : "bg-white/15"}`}>{change.text}</span>}
+        </div>
+        <p className="mt-2 text-xs text-white/70">{r.dealsInRange} deals · {formatMoney(r.volumeInRange, currency)} sales volume</p>
+      </Link>
+      <div className="card grid gap-4 p-5 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2">
+          {periods.map((p) => (
+            <div key={p.label} className="rounded-lg bg-canvas p-3">
+              <p className="text-[11px] text-slate-500">{p.label}</p>
+              <p className="font-display text-lg font-bold tabular-nums">{formatMoney(p.v, currency)}</p>
+            </div>
+          ))}
+        </div>
+        <div>
+          <p className="text-xs font-semibold">Where the money is</p>
+          <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-canvas">
+            {stages.map((s) => <div key={s.label} className={s.cls} style={{ width: `${(s.amt / stageTotal) * 100}%` }} />)}
+          </div>
+          <ul className="mt-3 space-y-1.5 text-sm">
+            {stages.map((s) => (
+              <li key={s.label} className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${s.cls}`} />{s.label} <span className="text-xs text-slate-400">{s.n}</span></span>
+                <span className="font-medium tabular-nums">{formatMoney(s.amt, currency)}</span>
+              </li>
+            ))}
+          </ul>
+          {r.booked + r.invoiced + r.collected === 0 && (
+            <p className="mt-2 text-xs text-slate-500">
+              No deals yet. <Link href="/deals/new" className="font-semibold text-brand hover:underline">Record a deal</Link> to track commission.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TalkTime({ rows }: { rows: DashboardData["talk"] }) {
+  if (!rows.length) return <Empty>Log calls on a lead (outcome and minutes) to see talk time per agent.</Empty>;
+  const max = Math.max(1, ...rows.map((r) => r.seconds));
+  return (
+    <div className="-mx-2 overflow-x-auto">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead>
+          <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400">
+            <th className="px-2 pb-2 font-medium">Agent</th>
+            <th className="px-2 pb-2 text-right font-medium">Calls</th>
+            <th className="px-2 pb-2 text-right font-medium">Connected</th>
+            <th className="px-2 pb-2 text-right font-medium">Incoming</th>
+            <th className="px-2 pb-2 text-right font-medium">Missed</th>
+            <th className="px-2 pb-2 font-medium">Talk time</th>
+            <th className="px-2 pb-2 text-right font-medium">Avg call</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {rows.map((r) => (
+            <tr key={r.id} className="hover:bg-canvas">
+              <td className="px-2 py-2.5">
+                <span className="flex items-center gap-2.5"><Initials name={r.name} size="sm" /><span className="truncate font-medium">{r.name}</span></span>
+              </td>
+              <td className="px-2 py-2.5 text-right tabular-nums">{r.calls}</td>
+              <td className="px-2 py-2.5 text-right tabular-nums">{r.connected} <span className="text-xs text-slate-400">{pct(r.connected, r.calls)}%</span></td>
+              <td className="px-2 py-2.5 text-right tabular-nums">{r.incoming}</td>
+              <td className="px-2 py-2.5 text-right tabular-nums">{r.missed ? <span className="rounded-full bg-coral-soft px-2 py-0.5 text-xs font-semibold text-coral-dark">{r.missed}</span> : 0}</td>
+              <td className="w-1/4 px-2 py-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="h-1.5 flex-1 rounded-full bg-canvas"><div className="h-1.5 rounded-full bg-brand" style={{ width: `${(r.seconds / max) * 100}%` }} /></div>
+                  <span className="w-16 text-right text-xs tabular-nums">{clock(r.seconds)}</span>
+                </div>
+              </td>
+              <td className="px-2 py-2.5 text-right text-xs tabular-nums text-slate-500">{r.connected ? clock(Math.round(r.seconds / r.connected)) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function clock(secs: number) {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
 function Agenda({ items, now }: { items: DashboardData["agenda"]; now: number }) {

@@ -6,6 +6,8 @@ import { canManage } from "../auth";
 import { leadScope } from "../leads/access";
 import { ingestLead, normalizePhone } from "../leads/core";
 import { loadReport } from "../reports";
+import { dealScope, splitCommission } from "../deals";
+import { areaName, bedsLabel, getReellyKey, handoverLabel, handoverYear, paymentPlanSummary, ReellyError, reellyCatalogue, reellyProject, regionName } from "../reelly";
 import { LOST_REASON_LABELS, SOURCE_LABELS, STATUS_LABELS, TASK_TYPE_LABELS } from "@/lib/labels";
 import type { McpSession } from "./auth";
 
@@ -287,6 +289,101 @@ const tools: Tool[] = [
         by_source: r.bySource.map((x) => ({ source: SOURCE_LABELS[x.source], leads: x.leads, reached_site_visit: x.visited, closed: x.closed, conversion_pct: pct(x.closed, x.leads) })),
         lost_reasons: r.byLost.map((x) => ({ reason: x.reason ? LOST_REASON_LABELS[x.reason] : "Not given", leads: x.n })),
       };
+    },
+  },
+  {
+    name: "deals_summary",
+    title: "Deals and commission",
+    description: "Revenue from closed deals: commission booked, invoiced (awaiting payment) and collected, sales volume, a per-agent breakdown with each agent's share, and the latest deals. Use for revenue, commission, bookings, invoices and top closer questions. Defaults to the last 90 days. Agents get their own deals.",
+    readOnly: true,
+    input: z.object({
+      from: z.string().optional().describe("YYYY-MM-DD (default: 90 days ago)"),
+      to: z.string().optional().describe("YYYY-MM-DD (default: today)"),
+    }),
+    run: async (s, a: { from?: string; to?: string }) => {
+      const D = schema.deals;
+      const to = a.to ? parseWhen(a.to, true) : new Date();
+      const from = a.from ? parseWhen(a.from) : new Date(to.getTime() - 90 * DAY);
+      const rows = await db
+        .select({ deal: D, agent: schema.users.name })
+        .from(D)
+        .leftJoin(schema.users, eq(schema.users.id, D.agentId))
+        .where(and(dealScope(s), gte(D.bookedAt, from), lte(D.bookedAt, to)))
+        .orderBy(desc(D.bookedAt));
+      const live = rows.filter((r) => r.deal.stage !== "cancelled");
+      const sum = (xs: typeof rows, f: (d: schema.Deal) => number) => xs.reduce((t, r) => t + f(r.deal), 0);
+      const byAgent = new Map<string, { agent: string; deals: number; volume_aed: number; commission_aed: number; agent_share_aed: number; collected_aed: number }>();
+      for (const r of live) {
+        const k = r.agent ?? "Unassigned";
+        const x = byAgent.get(k) ?? { agent: k, deals: 0, volume_aed: 0, commission_aed: 0, agent_share_aed: 0, collected_aed: 0 };
+        x.deals += 1;
+        x.volume_aed += r.deal.dealValue;
+        x.commission_aed += r.deal.commission;
+        x.agent_share_aed += splitCommission(r.deal).agent;
+        if (r.deal.stage === "collected") x.collected_aed += r.deal.commission;
+        byAgent.set(k, x);
+      }
+      return {
+        period: { from: dubaiDate(from), to: dubaiDate(to) },
+        totals: {
+          deals: live.length,
+          cancelled: rows.length - live.length,
+          sales_volume_aed: sum(live, (d) => d.dealValue),
+          commission_aed: sum(live, (d) => d.commission),
+          booked_not_invoiced_aed: sum(live.filter((r) => r.deal.stage === "booked"), (d) => d.commission),
+          invoiced_awaiting_payment_aed: sum(live.filter((r) => r.deal.stage === "invoiced"), (d) => d.commission),
+          collected_aed: sum(live.filter((r) => r.deal.stage === "collected"), (d) => d.commission),
+        },
+        by_agent: [...byAgent.values()].sort((x, y) => y.commission_aed - x.commission_aed),
+        latest: live.slice(0, 10).map((r) => ({ deal: r.deal.title, type: r.deal.type, stage: r.deal.stage, value_aed: r.deal.dealValue, commission_aed: r.deal.commission, agent: r.agent, booked: dubaiDate(r.deal.bookedAt), invoice_no: r.deal.invoiceNo })),
+      };
+    },
+  },
+  {
+    name: "search_offplan",
+    title: "Search off-plan projects",
+    description: "Search the UAE off-plan market (Reelly catalogue): new launches by name, developer, area, budget, bedrooms and handover year. Use it to suggest projects for a buyer. Pass project_id to get one project's payment plans, unit prices, brochure and nearby places.",
+    readOnly: true,
+    input: z.object({
+      query: z.string().optional().describe("Project, developer or area name, e.g. 'Emaar' or 'JVC'"),
+      max_price_aed: z.number().optional(),
+      bedrooms: z.number().int().min(0).max(10).optional().describe("0 = studio"),
+      handover_by_year: z.number().int().optional(),
+      project_id: z.number().int().optional().describe("Reelly project id for full details"),
+    }),
+    run: async (s, a: { query?: string; max_price_aed?: number; bedrooms?: number; handover_by_year?: number; project_id?: number }) => {
+      const conn = await getReellyKey(s.org.id);
+      if (!conn) throw new ToolError("Reelly is not connected. An owner or manager can connect it in Integrations → Reelly.");
+      try {
+        if (a.project_id) {
+          const p = await reellyProject(conn.key, a.project_id);
+          return {
+            project_id: p.id, name: p.name, developer: p.developer, area: areaName(p), region: regionName(p),
+            sale_status: p.sale_status_display, construction: p.construction_status_display, built_pct: p.readiness_progress, handover: handoverLabel(p),
+            price_from_aed: p.min_price, price_to_aed: p.max_price, bedrooms: bedsLabel(p.min_bedrooms, p.max_bedrooms), unit_types: p.available_unit_types_display,
+            service_charge: p.service_charge,
+            payment_plans: (p.payment_plans ?? []).map((pl) => ({ name: pl.name, steps: paymentPlanSummary(pl) })),
+            units: (p.typical_units ?? []).map((u) => ({ bedrooms: u.bedrooms, price_from_aed: u.from_price_aed, price_to_aed: u.to_price_aed, size_from_sqft: u.from_size_sqft })),
+            brochure: p.marketing_brochure, nearby: (p.project_map_points ?? []).slice(0, 6).map((m) => `${m.map_point_name} ${m.distance ?? "?"} km`),
+            link: `/offplan/${p.id}`,
+          };
+        }
+        const q = a.query?.toLowerCase();
+        const rows = (await reellyCatalogue(conn.key)).filter((p) => {
+          if (q && ![p.name, p.developer, p.location?.district, p.location?.sector, p.location?.region].some((v) => v?.toLowerCase().includes(q))) return false;
+          if (a.max_price_aed && (p.min_price || Infinity) > a.max_price_aed) return false;
+          if (a.bedrooms != null && (a.bedrooms < (p.min_bedrooms ?? 0) || a.bedrooms > (p.max_bedrooms ?? p.min_bedrooms ?? 99))) return false;
+          if (a.handover_by_year) { const y = handoverYear(p); if (!y || y > a.handover_by_year) return false; }
+          return true;
+        });
+        return {
+          matches: rows.length,
+          projects: rows.slice(0, 15).map((p) => ({ project_id: p.id, name: p.name, developer: p.developer, area: areaName(p), price_from_aed: p.min_price, bedrooms: bedsLabel(p.min_bedrooms, p.max_bedrooms), handover: handoverLabel(p), sale_status: p.sale_status_display, link: `/offplan/${p.id}` })),
+        };
+      } catch (e) {
+        if (e instanceof ReellyError) throw new ToolError(e.message);
+        throw e;
+      }
     },
   },
   {
@@ -770,5 +867,5 @@ export function toolTitle(name: string) {
 
 /** Used by the MCP route to describe the server. */
 export const SERVER_INSTRUCTIONS =
-  "PropMate is a real estate CRM for UAE brokerages. Use find_leads, get_lead, list_tasks, pipeline_summary and performance_report to answer questions; use log_activity, schedule_task, update_lead_status, update_lead, assign_lead, complete_task, create_lead, create_listing, set_listing_status, create_project, add_unit, set_unit_status and set_target to act. Times are Dubai time (UTC+4) and money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost. Confirm with the user before changing data.";
+  "PropMate is a real estate CRM for UAE brokerages. Use find_leads, get_lead, list_tasks, pipeline_summary, performance_report, deals_summary and search_offplan to answer questions; use log_activity, schedule_task, update_lead_status, update_lead, assign_lead, complete_task, create_lead, create_listing, set_listing_status, create_project, add_unit, set_unit_status and set_target to act. Times are Dubai time (UTC+4) and money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost. Confirm with the user before changing data.";
 

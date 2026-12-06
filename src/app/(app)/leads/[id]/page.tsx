@@ -17,9 +17,16 @@ import {
   TASK_TYPE_LABELS,
   TASK_TYPE_STYLES,
   timeAgo,
+  CALL_OUTCOME_LABELS,
+  DEAL_STAGE_LABELS,
+  DEAL_STAGE_STYLES,
+  formatMoney,
+  type CallOutcome,
 } from "@/lib/labels";
 import { Initials, ScoreBadge, StatusBadge } from "@/components/ui";
 import { StatusForm } from "./status-form";
+import { WhatsAppForm } from "./whatsapp-form";
+import { getMetaConnection } from "@/server/meta/connections";
 import {
   addActivityAction,
   addTaskAction,
@@ -50,7 +57,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
   const lead = await getAccessibleLead(session, id);
   if (!lead) notFound();
 
-  const [members, timeline, leadTasks] = await Promise.all([
+  const [members, timeline, leadTasks, waMessages, waConnection, leadDeals] = await Promise.all([
     db
       .select({ id: schema.users.id, name: schema.users.name })
       .from(schema.users)
@@ -67,6 +74,18 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
       .from(schema.tasks)
       .where(and(eq(schema.tasks.leadId, lead.id), eq(schema.tasks.orgId, session.org.id)))
       .orderBy(asc(schema.tasks.done), asc(schema.tasks.dueAt)),
+    db
+      .select()
+      .from(schema.whatsappMessages)
+      .where(and(eq(schema.whatsappMessages.leadId, lead.id), eq(schema.whatsappMessages.orgId, session.org.id)))
+      .orderBy(asc(schema.whatsappMessages.createdAt))
+      .limit(50),
+    getMetaConnection(session.org.id, "whatsapp", "connected"),
+    db
+      .select()
+      .from(schema.deals)
+      .where(and(eq(schema.deals.leadId, lead.id), eq(schema.deals.orgId, session.org.id)))
+      .orderBy(desc(schema.deals.bookedAt)),
   ]);
 
   const nameOf = (uid: unknown) => members.find((m) => m.id === uid)?.name ?? "someone";
@@ -88,8 +107,12 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
         return `Status: ${STATUS_LABELS[m.from as schema.LeadStatus]} → ${STATUS_LABELS[m.to as schema.LeadStatus]}${
           m.lostReason ? ` (${LOST_REASON_LABELS[m.lostReason as schema.LostReason]})` : ""
         }`;
-      case "call":
-        return "Call logged";
+      case "call": {
+        const outcome = m.outcome as CallOutcome | undefined;
+        if (!outcome) return "Call logged";
+        const mins = Number(m.durationSec ?? 0) / 60;
+        return `${m.direction === "incoming" ? "Incoming" : "Outgoing"} call · ${CALL_OUTCOME_LABELS[outcome]}${mins > 0 ? ` · ${mins < 1 ? "<1" : Math.round(mins)} min` : ""}`;
+      }
       case "whatsapp":
         return "WhatsApp logged";
       case "email":
@@ -134,6 +157,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
             </>
           )}
           {lead.email && <a href={`mailto:${lead.email}`} className="btn-secondary">Email</a>}
+          <Link href={`/deals/new?lead=${lead.id}`} className="btn-primary">Record deal</Link>
           <Link href="/integrations#cloud_calling" className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 text-xs text-slate-500 hover:border-brand hover:text-brand" title="Call from PropMate with call recording">
             Record calls <span className="rounded-full bg-sand px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Coming soon</span>
           </Link>
@@ -155,12 +179,51 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
                   </label>
                 ))}
               </div>
-              <textarea name="body" required rows={3} placeholder="What happened? e.g. Spoke for 5 min, wants viewings on Saturday…" className="input" />
+              <div className="grid grid-cols-3 gap-2 rounded-lg bg-canvas p-2">
+                <p className="col-span-3 text-[11px] font-medium uppercase tracking-wide text-slate-500">For calls</p>
+                <select name="outcome" defaultValue="connected" className="input h-9 py-1 text-xs" aria-label="Call outcome">
+                  {(Object.keys(CALL_OUTCOME_LABELS) as CallOutcome[]).map((o) => <option key={o} value={o}>{CALL_OUTCOME_LABELS[o]}</option>)}
+                </select>
+                <select name="direction" defaultValue="outgoing" className="input h-9 py-1 text-xs" aria-label="Call direction">
+                  <option value="outgoing">Outgoing</option>
+                  <option value="incoming">Incoming</option>
+                </select>
+                <input name="minutes" type="number" min="0" max="600" step="0.5" placeholder="Minutes" className="input h-9 py-1 text-xs" aria-label="Talk time in minutes" />
+              </div>
+              <textarea name="body" rows={3} placeholder="What happened? e.g. Wants viewings on Saturday, budget firm at 1.8M…" className="input" />
               <div className="flex justify-end">
                 <button className="btn-primary">Save</button>
               </div>
             </form>
           </section>
+
+          {lead.phone && (
+            <section className="card p-5">
+              <h2 className="mb-1 font-semibold">WhatsApp</h2>
+              {waConnection ? (
+                <p className="mb-3 text-xs text-slate-500">
+                  From {waConnection.name}{waConnection.phoneNumber ? ` (${waConnection.phoneNumber})` : ""} · replies land here automatically.
+                </p>
+              ) : (
+                <p className="mb-3 text-xs text-slate-500">Connect WhatsApp in Integrations to message from PropMate. The button above opens your own WhatsApp for now.</p>
+              )}
+              {waMessages.length > 0 ? (
+                <ul className="mb-4 space-y-2">
+                  {waMessages.map((m) => (
+                    <li key={m.id} className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.direction === "out" ? "ml-auto bg-mint-soft" : "bg-canvas"}`}>
+                      <p className="whitespace-pre-wrap">{m.body ?? `[${m.type}]`}</p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {m.direction === "out" ? "You" : "Lead"} · {timeAgo(m.createdAt)}{m.status !== "sent" ? ` · ${m.status}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-4 text-sm text-slate-500">No WhatsApp messages yet.</p>
+              )}
+              {waConnection && <WhatsAppForm leadId={lead.id} />}
+            </section>
+          )}
 
           <section className="card p-5">
             <h2 className="mb-4 font-semibold">Timeline</h2>
@@ -210,6 +273,24 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
               </div>
             )}
           </section>
+
+          {leadDeals.length > 0 && (
+            <section className="card p-5">
+              <h2 className="mb-3 font-semibold">Deals</h2>
+              <ul className="space-y-3">
+                {leadDeals.map((dl) => (
+                  <li key={dl.id} className="text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-medium">{dl.title}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${DEAL_STAGE_STYLES[dl.stage]}`}>{DEAL_STAGE_LABELS[dl.stage]}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">{formatMoney(dl.dealValue, session.org.currency)} · commission {formatMoney(dl.commission, session.org.currency)}</p>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/deals" className="mt-3 inline-block text-xs font-semibold text-brand hover:underline">All deals</Link>
+            </section>
+          )}
 
           <section className="card p-5">
             <h2 className="mb-3 font-semibold">Details</h2>

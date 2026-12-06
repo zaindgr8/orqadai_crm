@@ -88,6 +88,16 @@ export default async function LeadEmailPage({ searchParams }: PageProps<"/integr
             <li>Action: <b>Forward to</b> your PropMate address → Save.</li>
           </ol>
           <p className="mt-3 text-xs text-slate-500">If Outlook refuses, your IT admin may need to allow forwarding outside the company.</p>
+          <h3 className="mt-4 text-sm font-semibold">Zoho Mail</h3>
+          <ol className="mt-1 list-decimal space-y-1.5 pl-5 text-sm">
+            <li>Zoho Mail → Settings → <b>Filters</b> → New filter.</li>
+            <li>When <b>Sender</b> contains {portal ? portal.filter : "propertyfinder, bayut or dubizzle"} → action <b>Forward to</b> your PropMate address → Save.</li>
+            <li>If Zoho asks to verify the address, the verification email appears below under &ldquo;What arrived&rdquo;. Open its link or copy its code.</li>
+          </ol>
+          <h3 className="mt-4 text-sm font-semibold">Any other email (company domain, cPanel, Yahoo…)</h3>
+          <p className="mt-1 text-sm">
+            Look for <b>Filters</b>, <b>Rules</b> or <b>Forwarding</b> in your mail settings and forward emails from the portal to your PropMate address. Any confirmation email from your provider shows below.
+          </p>
         </section>
       </div>
 

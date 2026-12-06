@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requireUser } from "@/server/auth";
 import { PageHeader } from "@/components/ui";
 import { RequestActivation } from "@/components/request-activation";
 import { PortalKeyForm } from "@/components/integrations/portal-key-form";
+import { MetaPagePicker } from "@/components/integrations/meta-page-picker";
+import { WhatsAppConnect } from "@/components/integrations/whatsapp-connect";
 import { removePortalKeyAction } from "../../portal-key-actions";
+import { disconnectMetaAction, listFacebookPages } from "../meta-actions";
+import { recentMetaEvents } from "@/server/meta/connections";
+import { metaEnv } from "@/server/meta/graph";
 import { canManage } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Connect" };
@@ -21,6 +26,7 @@ const PORTALS = {
     today: { href: "/integrations/lead-email?portal=pf", label: "Use your lead email address" },
     keyPortal: "property_finder" as const,
     whereKey: "In PF Expert, open Developer Resources → API Credentials and create a key. Copy the API key and API secret. Don't see it? Ask your Property Finder account manager to turn on API access for your account.",
+    metaKind: null,
   },
   "bayut-dubizzle": {
     name: "Bayut and Dubizzle",
@@ -30,6 +36,7 @@ const PORTALS = {
     today: { href: "/integrations/lead-email?portal=bayut", label: "Use your lead email address" },
     keyPortal: "bayut_dubizzle" as const,
     whereKey: "In your Bayut Pro account settings, look for API or integrations and generate a token. Don't see it? Ask your Bayut account manager for API access for your CRM. One token covers Bayut and Dubizzle.",
+    metaKind: null,
   },
   meta: {
     name: "Facebook and Instagram lead ads",
@@ -39,14 +46,40 @@ const PORTALS = {
     today: { href: "/integrations/webhooks", label: "Use a webhook with Zapier or Make" },
     keyPortal: null,
     whereKey: null,
+    metaKind: "facebook_page" as const,
+  },
+  whatsapp: {
+    name: "WhatsApp Business",
+    feature: "whatsapp_api",
+    gives: ["One shared WhatsApp inbox for the whole team", "Replies land on the right lead automatically", "Send messages from PropMate, with the history on the lead"],
+    signIn: "Facebook, then pick your WhatsApp number",
+    today: { href: "/leads", label: "Message from a lead's WhatsApp button" },
+    keyPortal: null,
+    whereKey: null,
+    metaKind: "whatsapp" as const,
   },
 } as const;
 
-export default async function ConnectPage({ params }: PageProps<"/integrations/connect/[portal]">) {
+export default async function ConnectPage({ params, searchParams }: PageProps<"/integrations/connect/[portal]">) {
   const session = await requireUser();
-  const p = PORTALS[(await params).portal as keyof typeof PORTALS];
+  const portal = (await params).portal as keyof typeof PORTALS;
+  const p = PORTALS[portal];
   if (!p) notFound();
+  const sp = await searchParams;
+  const error = typeof sp.error === "string" ? sp.error : null;
   const manager = canManage(session.user.role);
+  const metaKind = p.metaKind;
+  const [connection] = metaKind
+    ? await db
+        .select()
+        .from(schema.metaConnections)
+        .where(and(eq(schema.metaConnections.orgId, session.org.id), eq(schema.metaConnections.kind, metaKind)))
+        .orderBy(desc(schema.metaConnections.updatedAt))
+        .limit(1)
+    : [];
+  const pages = portal === "meta" && connection?.status === "pending" ? await listFacebookPages() : null;
+  const events = metaKind ? await recentMetaEvents(session.org.id, 5) : [];
+  const { appId, whatsappConfigId } = metaEnv();
   const [cred] = p.keyPortal
     ? await db
         .select()
@@ -107,11 +140,68 @@ export default async function ConnectPage({ params }: PageProps<"/integrations/c
             ))}
           </ul>
           <p className="mt-3 text-sm text-slate-500">You&apos;ll press Connect and sign in with {p.signIn}. That&apos;s it.</p>
-          <button type="button" disabled className="btn-primary mt-4 h-10 cursor-not-allowed px-4 text-sm opacity-50">Connect {p.name}</button>
-          <p className="mt-2 text-xs text-slate-500">Waiting for {p.name}&apos;s partner approval for PropMate. Ask to be told the moment it&apos;s ready:</p>
-          <div className="mt-2">
-            <RequestActivation feature={p.feature} requested={!!open} label="Tell me when it's ready" />
-          </div>
+          {metaKind ? (
+            <>
+              {error && <p className="mt-3 text-sm text-coral-dark">{error}</p>}
+              {connection?.status === "connected" ? (
+                <div className="mt-4 space-y-2 text-sm">
+                  <p>
+                    <b>{connection.name}</b> · <span className="font-semibold text-brand-dark">Connected ✓</span>
+                  </p>
+                  {connection.phoneNumber && <p className="text-slate-500">Number: {connection.phoneNumber}</p>}
+                  <p className="text-xs text-slate-500">
+                    {connection.webhookSubscribed ? "Receiving Meta updates." : "Connected, but the Meta webhook subscription needs checking in the Meta app dashboard."}
+                    {connection.eventCount > 0 ? ` ${connection.eventCount} event${connection.eventCount === 1 ? "" : "s"} so far.` : " No events yet — send a test lead or message to see it work."}
+                  </p>
+                  {events.length > 0 && (
+                    <ul className="space-y-1 border-t border-line pt-2 text-xs text-slate-600">
+                      {events.map((e) => (
+                        <li key={e.id}>· {e.summary}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {manager && (
+                    <form action={disconnectMetaAction.bind(null, metaKind)}>
+                      <button className="text-xs text-coral-dark hover:underline">Disconnect</button>
+                    </form>
+                  )}
+                </div>
+              ) : portal === "meta" && connection?.status === "pending" ? (
+                pages ? (
+                  <MetaPagePicker pages={pages} />
+                ) : (
+                  <div className="mt-4">
+                    <p className="text-sm text-slate-500">Facebook sign-in finished, but the Pages could not be listed. The login may have expired.</p>
+                    <a href="/api/meta/facebook/login" className="btn-primary mt-3 inline-flex h-10 items-center px-4 text-sm">Sign in with Facebook again</a>
+                  </div>
+                )
+              ) : portal === "meta" ? (
+                manager ? (
+                  <a href="/api/meta/facebook/login" className="btn-primary mt-4 inline-flex h-10 items-center px-4 text-sm">Connect with Facebook</a>
+                ) : (
+                  <p className="mt-4 text-sm text-slate-500">Ask an owner or manager to connect the Page.</p>
+                )
+              ) : portal === "whatsapp" ? (
+                manager ? (
+                  appId && whatsappConfigId ? (
+                    <WhatsAppConnect appId={appId} configId={whatsappConfigId} />
+                  ) : (
+                    <p className="mt-4 text-sm text-slate-500">Meta is not configured yet — ask Devmate to set the Meta App ID and WhatsApp config in the server settings.</p>
+                  )
+                ) : (
+                  <p className="mt-4 text-sm text-slate-500">Ask an owner or manager to connect WhatsApp.</p>
+                )
+              ) : null}
+            </>
+          ) : (
+            <>
+              <button type="button" disabled className="btn-primary mt-4 h-10 cursor-not-allowed px-4 text-sm opacity-50">Connect {p.name}</button>
+              <p className="mt-2 text-xs text-slate-500">Waiting for {p.name}&apos;s partner approval for PropMate. Ask to be told the moment it&apos;s ready:</p>
+              <div className="mt-2">
+                <RequestActivation feature={p.feature} requested={!!open} label="Tell me when it's ready" />
+              </div>
+            </>
+          )}
         </section>
         <section className="card min-w-0 p-5 lg:order-1">
           <p className="eyebrow">Works today</p>

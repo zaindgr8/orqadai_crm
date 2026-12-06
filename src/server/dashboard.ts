@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gte, isNull, lt, lte, notInArray, sql, type 
 import { db, schema } from "./db";
 import { canManage } from "./auth";
 import { leadScope } from "./leads/access";
+import { dealScope } from "./deals";
 
 type Session = { user: schema.User; org: schema.Organization };
 
@@ -46,6 +47,22 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
   );
 
   const L = schema.leads;
+  const D = schema.deals;
+  const A = schema.activities;
+  const dScope = and(dealScope(session), manager && opts.agentId ? eq(D.agentId, opts.agentId) : undefined) as SQL;
+  // Dubai calendar quarter start, for the revenue card.
+  const dubaiNow = new Date(opts.now + DUBAI_OFFSET);
+  const quarterStart = new Date(Date.UTC(dubaiNow.getUTCFullYear(), Math.floor(dubaiNow.getUTCMonth() / 3) * 3, 1) - DUBAI_OFFSET);
+  const live = sql`${D.stage} <> 'cancelled'`;
+  const commSince = (d: Date) => sql<number>`coalesce(sum(${D.commission}) filter (where ${live} and ${D.bookedAt} >= ${ts(d)}), 0)`.mapWith(Number);
+  // Calls logged by agents in range, with talk time from the call meta.
+  const callScope = and(
+    eq(A.orgId, session.org.id),
+    eq(A.type, "call"),
+    gte(A.createdAt, start),
+    manager ? (opts.agentId ? eq(A.userId, opts.agentId) : undefined) : eq(A.userId, session.user.id),
+  );
+  const durationSql = sql`coalesce((${A.meta}->>'durationSec')::int, 0)`;
   const responseSecs = sql`extract(epoch from (${L.firstResponseAt} - ${L.createdAt}))`;
 
   const periodStats = (from: Date, to: Date) =>
@@ -80,6 +97,9 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
     [setup],
     [visits],
     [nextLead],
+    [revenue],
+    [revenuePrev],
+    talk,
   ] = await Promise.all([
     periodStats(start, endOfToday),
     periodStats(prevStart, start),
@@ -171,12 +191,13 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
             avgResponse: sql<number | null>`avg(${responseSecs})`.mapWith((v) => (v == null ? null : Number(v))),
             visits: sql<number>`(select count(*) from ${schema.activities} a where a.user_id = users.id and a.type = 'viewing' and a.created_at >= ${ts(start)})`.mapWith(Number),
             pending: sql<number>`(select count(*) from ${schema.tasks} t where t.assigned_to_id = users.id and t.done = false)`.mapWith(Number),
+            revenue: sql<number>`(select coalesce(sum(dl.commission), 0) from ${schema.deals} dl where dl.agent_id = users.id and dl.stage <> 'cancelled' and dl.booked_at >= ${ts(start)})`.mapWith(Number),
           })
           .from(schema.users)
           .leftJoin(L, and(eq(L.assignedToId, schema.users.id), gte(L.createdAt, start)))
           .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true)))
           .groupBy(schema.users.id)
-          .orderBy(desc(sql`count(${L.id}) filter (where ${L.status} = 'won')`), desc(count(L.id)))
+          .orderBy(desc(sql`10`), desc(sql`count(${L.id}) filter (where ${L.status} = 'won')`), desc(count(L.id)))
       : Promise.resolve([]),
     db
       .select({
@@ -198,6 +219,47 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
       .where(and(scope, eq(L.status, "new"), isNull(L.firstResponseAt)))
       .orderBy(desc(L.score), asc(L.createdAt))
       .limit(1),
+    db
+      .select({
+        today: commSince(today),
+        d7: commSince(new Date(today.getTime() - 6 * DAY)),
+        d30: commSince(new Date(today.getTime() - 29 * DAY)),
+        quarter: commSince(quarterStart),
+        total: sql<number>`coalesce(sum(${D.commission}) filter (where ${live}), 0)`.mapWith(Number),
+        inRange: commSince(start),
+        volumeInRange: sql<number>`coalesce(sum(${D.dealValue}) filter (where ${live} and ${D.bookedAt} >= ${ts(start)}), 0)`.mapWith(Number),
+        dealsInRange: sql<number>`count(*) filter (where ${live} and ${D.bookedAt} >= ${ts(start)})`.mapWith(Number),
+        booked: sql<number>`count(*) filter (where ${D.stage} = 'booked')`.mapWith(Number),
+        bookedAmt: sql<number>`coalesce(sum(${D.commission}) filter (where ${D.stage} = 'booked'), 0)`.mapWith(Number),
+        invoiced: sql<number>`count(*) filter (where ${D.stage} = 'invoiced')`.mapWith(Number),
+        invoicedAmt: sql<number>`coalesce(sum(${D.commission}) filter (where ${D.stage} = 'invoiced'), 0)`.mapWith(Number),
+        collected: sql<number>`count(*) filter (where ${D.stage} = 'collected')`.mapWith(Number),
+        collectedAmt: sql<number>`coalesce(sum(${D.commission}) filter (where ${D.stage} = 'collected'), 0)`.mapWith(Number),
+        rangeInvoiced: sql<number>`count(*) filter (where ${D.stage} in ('invoiced','collected') and ${D.bookedAt} >= ${ts(start)})`.mapWith(Number),
+        rangeCollected: sql<number>`count(*) filter (where ${D.stage} = 'collected' and ${D.bookedAt} >= ${ts(start)})`.mapWith(Number),
+      })
+      .from(D)
+      .where(dScope),
+    db
+      .select({ amount: sql<number>`coalesce(sum(${D.commission}), 0)`.mapWith(Number) })
+      .from(D)
+      .where(and(dScope, live, gte(D.bookedAt, prevStart), lt(D.bookedAt, start))),
+    db
+      .select({
+        id: schema.users.id,
+        name: schema.users.name,
+        calls: count(A.id),
+        connected: sql<number>`count(*) filter (where coalesce(${A.meta}->>'outcome', 'connected') = 'connected')`.mapWith(Number),
+        incoming: sql<number>`count(*) filter (where ${A.meta}->>'direction' = 'incoming')`.mapWith(Number),
+        missed: sql<number>`count(*) filter (where ${A.meta}->>'direction' = 'incoming' and ${A.meta}->>'outcome' in ('no_answer','busy'))`.mapWith(Number),
+        seconds: sql<number>`coalesce(sum(${durationSql}), 0)`.mapWith(Number),
+        longest: sql<number>`coalesce(max(${durationSql}), 0)`.mapWith(Number),
+      })
+      .from(A)
+      .innerJoin(schema.users, eq(schema.users.id, A.userId))
+      .where(callScope)
+      .groupBy(schema.users.id)
+      .orderBy(desc(sql`coalesce(sum(${durationSql}), 0)`), desc(count(A.id))),
   ]);
 
   // Fill every day in the trend window so empty days show as zero.
@@ -225,6 +287,9 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
     setup,
     visits: visits.n,
     nextLead: nextLead ?? null,
+    revenue,
+    revenuePrev: revenuePrev.amount,
+    talk,
   };
 }
 

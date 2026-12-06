@@ -87,6 +87,13 @@ export const supportRequestStatusEnum = pgEnum("support_request_status", ["open"
 export const aiProviderEnum = pgEnum("ai_provider", ["anthropic", "openai", "google", "meta"]);
 export const aiRoleEnum = pgEnum("ai_role", ["user", "assistant", "tool"]);
 export const connectionKindEnum = pgEnum("connection_kind", ["lead_email", "webhook", "google_ads"]);
+export const metaConnectionKindEnum = pgEnum("meta_connection_kind", ["facebook_page", "whatsapp"]);
+export const metaConnectionStatusEnum = pgEnum("meta_connection_status", ["pending", "connected", "failed"]);
+export const whatsappDirectionEnum = pgEnum("whatsapp_direction", ["in", "out"]);
+export const whatsappMessageStatusEnum = pgEnum("whatsapp_message_status", ["sent", "delivered", "read", "failed"]);
+/** A closed deal moves booked -> invoiced (commission billed) -> collected (cash in). */
+export const dealStageEnum = pgEnum("deal_stage", ["booked", "invoiced", "collected", "cancelled"]);
+export const dealTypeEnum = pgEnum("deal_type", ["sale", "off_plan", "rent"]);
 
 // ---------- Tables ----------
 
@@ -526,6 +533,139 @@ export const portalCredentials = pgTable(
   (t) => [uniqueIndex("portal_credentials_org_portal_idx").on(t.orgId, t.portal)],
 );
 
+/**
+ * A Facebook Page or WhatsApp Business number connected to a company through Meta.
+ * Tokens are stored encrypted; only the last 4 characters are shown in the app.
+ */
+export const metaConnections = pgTable(
+  "meta_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: metaConnectionKindEnum("kind").notNull(),
+    /** Page name or WhatsApp display name, as shown in the app. */
+    name: text("name").notNull(),
+    /** Facebook Page id, WhatsApp phone number id, or "pending" while OAuth finishes. */
+    externalId: text("external_id").notNull(),
+    /** WhatsApp Business Account id (WhatsApp connections only). */
+    wabaId: text("waba_id"),
+    /** Phone number in international format (WhatsApp connections only). */
+    phoneNumber: text("phone_number"),
+    /** AES-256-GCM of the Page access token or WhatsApp token. */
+    encryptedToken: text("encrypted_token").notNull(),
+    /** Last 4 characters of the token, so people can tell it apart. */
+    hint: text("hint").notNull(),
+    status: metaConnectionStatusEnum("status").notNull().default("pending"),
+    /** Whether this Page / WABA is subscribed to Meta webhooks. */
+    webhookSubscribed: boolean("webhook_subscribed").notNull().default(false),
+    eventCount: integer("event_count").notNull().default(0),
+    lastEventAt: timestamp("last_event_at", { withTimezone: true }),
+    connectedById: uuid("connected_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("meta_connections_org_idx").on(t.orgId),
+    uniqueIndex("meta_connections_org_kind_external_idx").on(t.orgId, t.kind, t.externalId),
+  ],
+);
+
+/** WhatsApp messages sent or received through a connected number. */
+export const whatsappMessages = pgTable(
+  "whatsapp_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => metaConnections.id, { onDelete: "cascade" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    direction: whatsappDirectionEnum("direction").notNull(),
+    /** Meta message id (wamid...). */
+    waMessageId: text("wa_message_id"),
+    /** The other party's phone, normalised to digits with country code. */
+    phone: text("phone").notNull(),
+    body: text("body"),
+    /** text | template | image | audio | ... */
+    type: text("type").notNull().default("text"),
+    templateName: text("template_name"),
+    status: whatsappMessageStatusEnum("status").notNull().default("sent"),
+    /** Raw webhook payload, for debugging. */
+    raw: jsonb("raw").$type<Record<string, unknown>>(),
+    ...timestamps,
+  },
+  (t) => [
+    index("whatsapp_messages_org_lead_idx").on(t.orgId, t.leadId, t.createdAt),
+    index("whatsapp_messages_org_phone_idx").on(t.orgId, t.phone, t.createdAt),
+  ],
+);
+
+/** What arrived on a Meta connection, so companies can see it working (or why it didn't). */
+export const metaConnectionEvents = pgTable(
+  "meta_connection_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id").references(() => metaConnections.id, { onDelete: "set null" }),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** lead, message, test, failed */
+    outcome: text("outcome").notNull(),
+    summary: text("summary").notNull(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    detail: text("detail"),
+    ...timestamps,
+  },
+  (t) => [index("meta_connection_events_org_idx").on(t.orgId, t.createdAt)],
+);
+
+/** A closed deal and the brokerage commission it earns (UAE-style splits). */
+export const deals = pgTable(
+  "deals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    agentId: uuid("agent_id").references(() => users.id, { onDelete: "set null" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    listingId: uuid("listing_id").references(() => listings.id, { onDelete: "set null" }),
+    /** e.g. "2BR Marina Gate 1, unit 1203". */
+    title: text("title").notNull(),
+    type: dealTypeEnum("type").notNull().default("sale"),
+    stage: dealStageEnum("stage").notNull().default("booked"),
+    /** Sale price, or annual rent, in org currency. */
+    dealValue: integer("deal_value").notNull(),
+    /** Commission rate in basis points: 200 = 2%. */
+    commissionBps: integer("commission_bps").notNull().default(200),
+    /** Gross commission to the brokerage, in org currency. */
+    commission: integer("commission").notNull(),
+    /** Share of the commission paid to the agent, in percent. */
+    agentSharePct: integer("agent_share_pct").notNull().default(50),
+    /** Outside broker sharing the deal, if any, and their share of the commission. */
+    coBroker: text("co_broker"),
+    coBrokerSharePct: integer("co_broker_share_pct").notNull().default(0),
+    invoiceNo: text("invoice_no"),
+    notes: text("notes"),
+    bookedAt: timestamp("booked_at", { withTimezone: true }).notNull().defaultNow(),
+    invoicedAt: timestamp("invoiced_at", { withTimezone: true }),
+    collectedAt: timestamp("collected_at", { withTimezone: true }),
+    ...timestamps,
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("deals_org_stage_idx").on(t.orgId, t.stage), index("deals_org_agent_idx").on(t.orgId, t.agentId, t.bookedAt)],
+);
+
+export type Deal = typeof deals.$inferSelect;
+export type DealStage = (typeof dealStageEnum.enumValues)[number];
+export type DealType = (typeof dealTypeEnum.enumValues)[number];
+export type MetaConnection = typeof metaConnections.$inferSelect;
+export type WhatsappMessage = typeof whatsappMessages.$inferSelect;
 export type LeadConnection = typeof leadConnections.$inferSelect;
 export type ConnectionKind = (typeof connectionKindEnum.enumValues)[number];
 export type SupportRequest = typeof supportRequests.$inferSelect;

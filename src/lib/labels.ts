@@ -1,4 +1,4 @@
-import type { LeadSource, LeadStatus, ListingStatus, LostReason, OrgStatus, Priority, ProjectStatus, Purpose, TaskType, UnitStatus } from "@/server/db/schema";
+import type { DealStage, DealType, LeadSource, LeadStatus, ListingStatus, LostReason, OrgStatus, Priority, ProjectStatus, Purpose, TaskType, UnitStatus } from "@/server/db/schema";
 
 export const SOURCE_LABELS: Record<LeadSource, string> = {
   property_finder: "Property Finder",
@@ -160,3 +160,22 @@ export function timeAgo(date: Date) {
 export function nowMs() {
   return Date.now();
 }
+
+export const DEAL_STAGE_LABELS: Record<DealStage, string> = {
+  booked: "Booked",
+  invoiced: "Invoiced",
+  collected: "Collected",
+  cancelled: "Cancelled",
+};
+
+export const DEAL_STAGE_STYLES: Record<DealStage, string> = {
+  booked: "bg-sand text-ink",
+  invoiced: "bg-amber-100 text-amber-800",
+  collected: "bg-mint-soft text-brand-dark",
+  cancelled: "bg-slate-100 text-slate-500 line-through",
+};
+
+export const DEAL_TYPE_LABELS: Record<DealType, string> = { sale: "Ready sale", off_plan: "Off-plan", rent: "Rental" };
+
+export const CALL_OUTCOME_LABELS = { connected: "Connected", no_answer: "No answer", busy: "Busy / declined", wrong_number: "Wrong number" } as const;
+export type CallOutcome = keyof typeof CALL_OUTCOME_LABELS;

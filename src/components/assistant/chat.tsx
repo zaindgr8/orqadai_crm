@@ -17,9 +17,18 @@ export type ChatContext = { type: "lead" | "listing" | "project"; id: string } |
 const SUGGESTIONS = [
   "Who should I call first today?",
   "Show my overdue tasks",
-  "How did each agent do this month?",
   "Which leads have no follow-up in 3 days?",
   "Add a lead: Ahmed, 050 123 4567, 2-bed in JVC up to 1.2M",
+];
+
+/** One-click analyses: each runs the CRM tools and writes a short report with actions. */
+const SKILLS = [
+  { title: "Business health snapshot", prompt: "Give me a business health snapshot: leads, call-back speed, pipeline, site visits and commission booked vs collected for the last 30 days. End with the 3 things I should fix this week." },
+  { title: "Lead distribution check", prompt: "Is lead distribution fair across my team? Compare leads, call-back rate, closes and commission per agent for the last 30 days and flag anyone overloaded or underused." },
+  { title: "Follow-ups at risk", prompt: "Which leads are being neglected right now? List leads not called yet and leads with no follow-up in 3 days, hottest first, with who owns each." },
+  { title: "Source ROI", prompt: "Which lead sources are actually worth it? Rank sources by conversion and commission for the last 90 days and tell me where to put more budget." },
+  { title: "Booking and commission", prompt: "Show deals and commission for the last 90 days: booked, invoiced, collected, top closers, and any invoices still waiting for payment." },
+  { title: "Lost deal review", prompt: "Why are we losing leads? Break down lost reasons for the last 90 days by source and agent and suggest what to change." },
 ];
 
 /* ---------- tiny, safe text formatting (bold, code, links, lists) ---------- */
@@ -254,9 +263,19 @@ export function AssistantChat({
       <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto ${compact ? "px-4 py-4" : "px-2 py-4 md:px-6"}`}>
         {loading && <p className="text-center text-sm text-slate-400">Loading…</p>}
         {!loading && items.length === 0 && (
-          <div className="mx-auto max-w-md py-6 text-center">
+          <div className={`mx-auto py-6 text-center ${compact ? "max-w-md" : "max-w-2xl"}`}>
             <p className="font-display text-lg font-bold">How can I help?</p>
             <p className="mt-1 text-sm text-slate-500">Ask about your leads, tasks, listings and reports, or tell me what to do.</p>
+            {!compact && (
+              <div className="mt-5 grid gap-2 text-left sm:grid-cols-2">
+                {SKILLS.map((k) => (
+                  <button key={k.title} type="button" onClick={() => submit(k.prompt)} className="rounded-xl border border-line p-3 text-left transition hover:border-brand hover:bg-canvas">
+                    <span className="block text-sm font-semibold">{k.title}</span>
+                    <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500">{k.prompt}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
                 <button key={s} type="button" onClick={() => submit(s)} className="rounded-full border border-line px-3 py-1.5 text-left text-xs text-slate-600 hover:border-brand hover:text-brand">

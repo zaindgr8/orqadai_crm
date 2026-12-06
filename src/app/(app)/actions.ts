@@ -93,7 +93,16 @@ export async function updateLeadStatusAction(leadId: string, formData: FormData)
 
 const ActivityForm = z.object({
   type: z.enum(["note", "call", "whatsapp", "email", "viewing"]),
-  body: z.string().trim().min(1).max(5000),
+  body: z.string().trim().max(5000).optional().default(""),
+  outcome: z.enum(["connected", "no_answer", "busy", "wrong_number"]).optional().catch(undefined),
+  direction: z.enum(["outgoing", "incoming"]).optional().catch(undefined),
+  minutes: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : Number(v)))
+    .pipe(z.number().min(0).max(600).nullable())
+    .optional()
+    .catch(null),
 });
 
 export async function addActivityAction(leadId: string, formData: FormData) {
@@ -103,16 +112,29 @@ export async function addActivityAction(leadId: string, formData: FormData) {
   const parsed = ActivityForm.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return;
 
+  const { type, body, outcome, direction, minutes } = parsed.data;
+  // Calls carry outcome and talk time so the dashboard can show talk time per agent.
+  const meta =
+    type === "call"
+      ? {
+          outcome: outcome ?? "connected",
+          direction: direction ?? "outgoing",
+          durationSec: (outcome ?? "connected") === "connected" ? Math.round((minutes ?? 0) * 60) : 0,
+        }
+      : undefined;
+  if (!body && type !== "call") return;
+
   const now = new Date();
   await db.transaction(async (tx) => {
     await tx.insert(schema.activities).values({
       orgId: session.org.id,
       leadId: lead.id,
       userId: session.user.id,
-      type: parsed.data.type,
-      body: parsed.data.body,
+      type,
+      body: body || null,
+      meta,
     });
-    const isContact = parsed.data.type !== "note";
+    const isContact = type !== "note";
     await tx
       .update(schema.leads)
       .set({

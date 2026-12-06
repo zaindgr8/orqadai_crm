@@ -57,6 +57,20 @@
       "when": 1796146563772,
       "tag": "0007_portal_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796154804034,
+      "tag": "0008_meta_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796160000000,
+      "tag": "0009_deals",
+      "breakpoints": true
     }
   ]
 }
