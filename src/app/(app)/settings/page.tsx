@@ -10,6 +10,8 @@ import { TeamForm } from "./team-form";
 import { AiAssistant } from "./ai-assistant";
 import { AiKeyForm } from "./ai-key-form";
 import { RotationForm, type RotationValues } from "./rotation-form";
+import { AccountForms } from "./account-form";
+import { formatPhone } from "@/lib/labels";
 import { ROUTES } from "@/server/api/rest";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -72,6 +74,15 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" subtitle={session.org.name} />
+      <section id="account" className="card mb-6 scroll-mt-6 p-5">
+        <h2 className="font-semibold">Your account</h2>
+        <p className="mb-4 text-xs text-slate-500">Change your name, sign-in email, mobile and password.</p>
+        <AccountForms
+          name={session.user.name}
+          email={session.user.email}
+          phone={session.user.phone ? formatPhone(session.user.phone) : ""}
+        />
+      </section>
       <section className="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
           <p className="eyebrow">Your plan</p>
