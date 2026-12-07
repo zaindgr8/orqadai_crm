@@ -9,7 +9,7 @@ import { assistantTools, callTool } from "../mcp/tools";
 import { LeadBody } from "./lead-body";
 
 /**
- * PropMate REST API (/api/v1/…). Every endpoint runs the same tool as the AI assistant and MCP
+ * Orqad AI CRM REST API (/api/v1/…). Every endpoint runs the same tool as the AI assistant and MCP
  * server, so behaviour and permissions match everywhere.
  *
  * Auth, either header works:
@@ -37,7 +37,7 @@ export async function authenticateApi(req: Request, opts: { allowInactive?: bool
     .orderBy(asc(schema.users.createdAt))
     .limit(1);
   if (!owner) return null;
-  return { user: { ...owner, name: "PropMate API" }, org, readOnly: false, via: "company_key" };
+  return { user: { ...owner, name: "Orqad AI CRM API" }, org, readOnly: false, via: "company_key" };
 }
 
 type Route = { method: "GET" | "POST" | "PATCH"; path: string; tool: string; summary: string; tag: string; id?: string; created?: boolean };
@@ -67,7 +67,7 @@ export const ROUTES: Route[] = [
 ];
 
 const err = (status: number, error: string) => NextResponse.json({ error }, { status, headers: { "cache-control": "no-store" } });
-const UNAUTHORIZED = "Send your PropMate API key as 'Authorization: Bearer <key>'. Find it in PropMate → Settings → PropMate API.";
+const UNAUTHORIZED = "Send your Orqad AI CRM API key as 'Authorization: Bearer <key>'. Find it in Orqad AI CRM → Settings → Orqad AI CRM API.";
 
 function match(path: string[]) {
   return ROUTES.map((r) => {
@@ -182,10 +182,10 @@ export function openApi(origin: string) {
   return {
     openapi: "3.1.0",
     info: {
-      title: "PropMate API",
+      title: "Orqad AI CRM API",
       version: "1.0.0",
       description:
-        "Read and change your PropMate data: leads, tasks, listings, projects, pipeline, reports and team. Times are Dubai time (UTC+4), money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost.",
+        "Read and change your Orqad AI CRM data: leads, tasks, listings, projects, pipeline, reports and team. Times are Dubai time (UTC+4), money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost.",
     },
     servers: [{ url: origin }],
     security: [{ bearer: [] }, { apiKey: [] }],

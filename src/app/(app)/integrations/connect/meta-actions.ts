@@ -66,7 +66,7 @@ export async function pickFacebookPageAction(_: MetaActionState, formData: FormD
   await logMetaEvent(row.id, s.org.id, "connected", `Facebook Page connected: ${page.name}`);
   revalidatePath("/integrations/connect/meta", "page");
   revalidatePath("/integrations", "layout");
-  return { ok: `${page.name} is connected. New lead form submissions will arrive in PropMate.` };
+  return { ok: `${page.name} is connected. New lead form submissions will arrive in Orqad AI CRM.` };
 }
 
 /** Remove a Meta connection (Page or WhatsApp). The org can connect again any time. */

@@ -21,7 +21,7 @@ const PORTALS = {
   "property-finder": {
     name: "Property Finder",
     feature: "pf_leads",
-    gives: ["Every lead the moment it arrives, with the listing and agent", "Lead status kept in sync", "Publish and update listings on Property Finder from PropMate"],
+    gives: ["Every lead the moment it arrives, with the listing and agent", "Lead status kept in sync", "Publish and update listings on Property Finder from Orqad AI CRM"],
     signIn: "your Property Finder advertiser account",
     today: { href: "/integrations/lead-email?portal=pf", label: "Use your lead email address" },
     keyPortal: "property_finder" as const,
@@ -31,7 +31,7 @@ const PORTALS = {
   "bayut-dubizzle": {
     name: "Bayut and Dubizzle",
     feature: "bayut_leads",
-    gives: ["Email, call and WhatsApp leads from both portals", "One sign-in covers Bayut and Dubizzle", "Publish listings to both from PropMate"],
+    gives: ["Email, call and WhatsApp leads from both portals", "One sign-in covers Bayut and Dubizzle", "Publish listings to both from Orqad AI CRM"],
     signIn: "your Bayut / Dubizzle account",
     today: { href: "/integrations/lead-email?portal=bayut", label: "Use your lead email address" },
     keyPortal: "bayut_dubizzle" as const,
@@ -51,7 +51,7 @@ const PORTALS = {
   whatsapp: {
     name: "WhatsApp Business",
     feature: "whatsapp_api",
-    gives: ["One shared WhatsApp inbox for the whole team", "Replies land on the right lead automatically", "Send messages from PropMate, with the history on the lead"],
+    gives: ["One shared WhatsApp inbox for the whole team", "Replies land on the right lead automatically", "Send messages from Orqad AI CRM, with the history on the lead"],
     signIn: "Facebook, then pick your WhatsApp number",
     today: { href: "/leads", label: "Message from a lead's WhatsApp button" },
     keyPortal: null,
@@ -196,7 +196,7 @@ export default async function ConnectPage({ params, searchParams }: PageProps<"/
           ) : (
             <>
               <button type="button" disabled className="btn-primary mt-4 h-10 cursor-not-allowed px-4 text-sm opacity-50">Connect {p.name}</button>
-              <p className="mt-2 text-xs text-slate-500">Waiting for {p.name}&apos;s partner approval for PropMate. Ask to be told the moment it&apos;s ready:</p>
+              <p className="mt-2 text-xs text-slate-500">Waiting for {p.name}&apos;s partner approval for Orqad AI CRM. Ask to be told the moment it&apos;s ready:</p>
               <div className="mt-2">
                 <RequestActivation feature={p.feature} requested={!!open} label="Tell me when it's ready" />
               </div>

@@ -16,9 +16,9 @@ export default async function PendingPage() {
   const expired = org.status === "active" && org.accessUntil && org.accessUntil <= new Date();
   const [title, body] =
     org.status === "suspended"
-      ? ["Your access is paused", "Your PropMate workspace is paused. Contact Devmate Solutions to turn it back on. Your data is safe."]
+      ? ["Your access is paused", "Your Orqad AI CRM workspace is paused. Contact Devmate Solutions to turn it back on. Your data is safe."]
       : expired
-        ? ["Your plan has ended", "Your PropMate plan has ended. Renew with Devmate Solutions and your team can sign in again straight away. Your data is safe."]
+        ? ["Your plan has ended", "Your Orqad AI CRM plan has ended. Renew with Devmate Solutions and your team can sign in again straight away. Your data is safe."]
         : ["You're nearly in", "Your workspace is set up. Devmate Solutions will switch it on as soon as your plan is confirmed. You'll then sign in here as usual."];
 
   return (

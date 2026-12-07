@@ -22,7 +22,7 @@ export default async function ReellyIntegrationPage() {
     <>
       <Link href="/integrations" className="text-sm text-slate-500 hover:text-ink">← Integrations</Link>
       <div className="mt-4">
-        <PageHeader title="Reelly off-plan catalogue" subtitle="Every UAE off-plan launch inside PropMate: prices, payment plans, handover dates, brochures and floor plans, refreshed daily by Reelly." />
+        <PageHeader title="Reelly off-plan catalogue" subtitle="Every UAE off-plan launch inside Orqad AI CRM: prices, payment plans, handover dates, brochures and floor plans, refreshed daily by Reelly." />
       </div>
       <div className="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section className="card space-y-4 p-6">
@@ -42,7 +42,7 @@ export default async function ReellyIntegrationPage() {
               </div>
             </div>
           ) : (
-            <p className="text-sm text-slate-600">Connect your company&apos;s Reelly account. PropMate reads projects with your key, so you see exactly what your Reelly plan includes.</p>
+            <p className="text-sm text-slate-600">Connect your company&apos;s Reelly account. Orqad AI CRM reads projects with your key, so you see exactly what your Reelly plan includes.</p>
           )}
           {manager ? <ReellyKeyForm connected={!!cred} /> : <p className="text-sm text-slate-500">Ask an owner or manager to connect Reelly.</p>}
         </section>
@@ -51,7 +51,7 @@ export default async function ReellyIntegrationPage() {
           <ol className="list-decimal space-y-1.5 pl-4 text-slate-600">
             <li>Sign in at <a href="https://app.reelly.ai/settings/api" target="_blank" rel="noreferrer" className="text-brand hover:underline">app.reelly.ai</a>.</li>
             <li>Open Settings → API and copy your key.</li>
-            <li>Paste it here. PropMate checks it with Reelly before saving and stores it encrypted.</li>
+            <li>Paste it here. Orqad AI CRM checks it with Reelly before saving and stores it encrypted.</li>
           </ol>
           <p className="text-xs text-slate-500">The free Reelly key shows a sample of projects. A paid Reelly plan unlocks the full catalogue and unit-level availability.</p>
         </aside>

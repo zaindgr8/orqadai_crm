@@ -620,15 +620,15 @@ function RevenuePanel({ d, currency, rangeLabel }: { d: DashboardData; currency:
   const stageTotal = Math.max(1, r.bookedAmt + r.invoicedAmt + r.collectedAmt);
   return (
     <section className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
-      <Link href="/deals" className="checker relative overflow-hidden rounded-xl bg-brand-dark p-5 text-white transition hover:opacity-95">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-mint">Commission earned</p>
-        <p className="mt-2 font-display text-3xl font-bold tabular-nums">{formatMoney(r.total, currency)}</p>
-        <p className="mt-1 text-xs text-white/70">All deals to date</p>
+      <Link href="/deals" className="relative overflow-hidden rounded-xl bg-coral p-5 text-ink transition hover:opacity-95">
+        <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-ink/70">Commission earned</p>
+        <p className="mt-2 font-display text-3xl font-extrabold tabular-nums">{formatMoney(r.total, currency)}</p>
+        <p className="mt-1 text-xs text-ink/70">All deals to date</p>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-white/15 px-2 py-0.5 tabular-nums">{formatMoney(r.inRange, currency)} {rangeLabel}</span>
-          {change.text && <span className={`rounded-full px-2 py-0.5 ${change.up ? "bg-mint text-ink" : change.up === false ? "bg-coral text-white" : "bg-white/15"}`}>{change.text}</span>}
+          <span className="rounded-full bg-white/40 px-2 py-0.5 tabular-nums">{formatMoney(r.inRange, currency)} {rangeLabel}</span>
+          {change.text && <span className={`rounded-full px-2 py-0.5 ${change.up ? "bg-ink text-white" : change.up === false ? "bg-white text-coral-dark" : "bg-white/40"}`}>{change.text}</span>}
         </div>
-        <p className="mt-2 text-xs text-white/70">{r.dealsInRange} deals · {formatMoney(r.volumeInRange, currency)} sales volume</p>
+        <p className="mt-2 text-xs text-ink/70">{r.dealsInRange} deals · {formatMoney(r.volumeInRange, currency)} sales volume</p>
       </Link>
       <div className="card grid gap-4 p-5 sm:grid-cols-2">
         <div className="grid grid-cols-2 gap-2">
@@ -791,7 +791,7 @@ function ActivityFeed({ items }: { items: DashboardData["recent"] }) {
               <span className="text-slate-500">{describe(a)}</span>
             </p>
             <p className="text-[11px] text-slate-400">
-              {a.userName ?? "PropMate"} · {timeAgo(a.createdAt)}
+              {a.userName ?? "Nova"} · {timeAgo(a.createdAt)}
             </p>
           </div>
         </li>

@@ -1,50 +1,68 @@
 /**
- * PropMate logo (Brand Identity v1.0): a rook whose battlements crown a P drawn
- * in one stroke, with the coral lead dot inside. Geometry traced from the
- * official mark (1024 grid). Never add shadows, gradients or outlines, and
- * never recolour the dot.
+ * Orqad AI CRM logo (Orqad AI brand identity, CRM 02 "Same face, new colour, violet tail").
+ * Nova's face: a Nova Coral circle with ink eyes and smile, plus the Squad Violet tail dot
+ * that links every product back to Orqad AI. Wordmark: lowercase "orqad" + AI and CRM pills.
+ * The tail stays violet; it turns Ink only on a Coral ground. No shadows, gradients or outlines.
  */
-export const MARK = {
-  viewBox: "176 96 608 912",
-  crown:
-    "M208 112H336a16 16 0 0 1 16 16V208H400V128a16 16 0 0 1 16-16H544a16 16 0 0 1 16 16V208H608V128a16 16 0 0 1 16-16H752a16 16 0 0 1 16 16V368a16 16 0 0 1-16 16H208a16 16 0 0 1-16-16V128a16 16 0 0 1 16-16Z",
-  // Outer P plus the bowl cut-out (even-odd), so the background shows through.
-  p: "M240 512a64 64 0 0 1 64-64H529a207 207 0 0 1 0 414H368V928a64 64 0 0 1-128 0ZM368 576V736H528a80 80 0 0 0 0-160Z",
-  dot: { cx: 496, cy: 656, r: 54 },
+export const BRAND = { coral: "#ff7b5c", coralDeep: "#b8431f", peach: "#ffe6de", violet: "#5b3df5", ink: "#1b1a2e", cream: "#fff8f3" } as const;
+
+/** Face geometry on a 100 × 100 grid. */
+export const FACE = {
+  head: { cx: 44, cy: 44, r: 40 },
+  eyes: [
+    { x: 31, y: 29, width: 8, height: 15, rx: 4 },
+    { x: 49, y: 29, width: 8, height: 15, rx: 4 },
+  ],
+  smile: "M28 53 Q44 68 60 53",
+  tail: { cx: 85, cy: 86, r: 9.5 },
 } as const;
 
-export const BRAND = { ink: "#0b1b2b", teal: "#0f766e", mint: "#5eead4", coral: "#f97362" } as const;
-
-export function LogoMark({ light = false, size = 28 }: { light?: boolean; size?: number }) {
+export function LogoMark({ size = 28, face = BRAND.coral, features = BRAND.ink, tail = BRAND.violet }: { size?: number; face?: string; features?: string; tail?: string }) {
   return (
-    <svg height={size} width={(size * 608) / 912} viewBox={MARK.viewBox} aria-hidden className="shrink-0">
-      <path d={MARK.crown} fill={light ? BRAND.mint : BRAND.teal} />
-      <path d={MARK.p} fill={light ? "#ffffff" : BRAND.ink} fillRule="evenodd" />
-      <circle {...MARK.dot} fill={BRAND.coral} />
+    <svg height={size} width={size} viewBox="0 0 100 100" aria-hidden className="shrink-0">
+      <circle {...FACE.head} fill={face} />
+      {FACE.eyes.map((e, i) => (
+        <rect key={i} {...e} fill={features} />
+      ))}
+      <path d={FACE.smile} fill="none" stroke={features} strokeWidth={6.5} strokeLinecap="round" />
+      <circle {...FACE.tail} fill={tail} />
     </svg>
   );
 }
 
-/** Square app icon: teal tile, light-mint crown, white P. */
+/** Square app icon: Coral tile, white face, violet tail. */
 export function AppIcon({ size = 36 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 1024 1024" aria-hidden className="shrink-0">
-      <rect width="1024" height="1024" rx="232" fill={BRAND.teal} />
-      <g transform="translate(512 552) scale(0.66) translate(-480 -552)">
-        <path d={MARK.crown} fill="#9df5e5" />
-        <path d={MARK.p} fill="#ffffff" fillRule="evenodd" />
-        <circle {...MARK.dot} fill={BRAND.coral} />
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className="shrink-0">
+      <rect width="100" height="100" rx="24" fill={BRAND.coral} />
+      <g transform="translate(18 18) scale(0.64)">
+        <circle {...FACE.head} fill="#ffffff" />
+        {FACE.eyes.map((e, i) => (
+          <rect key={i} {...e} fill={BRAND.ink} />
+        ))}
+        <path d={FACE.smile} fill="none" stroke={BRAND.ink} strokeWidth={6.5} strokeLinecap="round" />
+        <circle {...FACE.tail} fill={BRAND.violet} />
       </g>
     </svg>
   );
 }
 
-export function Logo({ light = false, size = 28 }: { light?: boolean; size?: number }) {
+/**
+ * Full logo: face + "orqad" + AI / CRM pills.
+ * `light` is for dark (Ink) grounds. `product={false}` shows the parent Orqad AI logo (violet face, AI pill only).
+ */
+export function Logo({ light = false, size = 28, product = true }: { light?: boolean; size?: number; product?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <LogoMark light={light} size={size} />
-      <span className={`font-display text-xl font-bold tracking-tight ${light ? "text-white" : "text-ink"}`}>
-        Prop<span className={light ? "text-mint" : "text-brand"}>Mate</span>
+    <span className="flex items-center gap-2" aria-label={product ? "Orqad AI CRM" : "Orqad AI"}>
+      <LogoMark size={size} face={product ? BRAND.coral : BRAND.violet} />
+      <span className="flex items-start gap-1">
+        <span className={`font-display font-extrabold leading-none tracking-[-0.04em] ${light ? "text-white" : "text-ink"}`} style={{ fontSize: size * 0.82 }}>
+          orqad
+        </span>
+        <span className="flex gap-0.5" style={{ fontSize: Math.max(8, size * 0.32), marginTop: -size * 0.06 }}>
+          <span className="pill bg-violet text-white">AI</span>
+          {product && <span className="pill bg-coral text-ink">CRM</span>}
+        </span>
       </span>
     </span>
   );

@@ -117,7 +117,7 @@ export const organizations = pgTable("organizations", {
   seats: integer("seats").notNull().default(10),
   /** Access ends after this date (null = no end date). */
   accessUntil: timestamp("access_until", { withTimezone: true }),
-  /** Amount agreed per year, in AED (record only; payment happens outside PropMate). */
+  /** Amount agreed per year, in AED (record only; payment happens outside Orqad AI CRM). */
   annualPrice: integer("annual_price"),
   adminNote: text("admin_note"),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
@@ -361,7 +361,7 @@ export const attendance = pgTable(
   (t) => [uniqueIndex("attendance_user_day_idx").on(t.userId, t.workDate)],
 );
 
-/** Personal access tokens for the PropMate MCP server (AI assistants). Only a hash is stored. */
+/** Personal access tokens for the Orqad AI CRM MCP server (AI assistants). Only a hash is stored. */
 export const apiTokens = pgTable(
   "api_tokens",
   {

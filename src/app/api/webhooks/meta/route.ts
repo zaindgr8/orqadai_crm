@@ -9,7 +9,7 @@ import { storeInboundWhatsApp } from "@/server/meta/whatsapp";
 export const dynamic = "force-dynamic";
 
 /**
- * Meta webhook for PropMate.
+ * Meta webhook for Orqad AI CRM.
  * GET verifies the subscription (hub.challenge). POST receives Page leadgen
  * events and WhatsApp messages. The signature is checked with META_APP_SECRET.
  * Set the same verify token in the Meta app dashboard: META_WEBHOOK_VERIFY_TOKEN.

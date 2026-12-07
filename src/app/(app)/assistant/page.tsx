@@ -11,7 +11,7 @@ export default async function Assistant({ searchParams }: PageProps<"/assistant"
   const c = typeof sp.c === "string" && /^[0-9a-f-]{36}$/i.test(sp.c) ? sp.c : null;
   return (
     <>
-      <PageHeader title="AI assistant" subtitle="Ask about your leads, listings and reports, or tell PropMate what to do" />
+      <PageHeader title="AI assistant" subtitle="Ask about your leads, listings and reports, or tell Nova what to do" />
       <AssistantPage initialId={c} />
     </>
   );

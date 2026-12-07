@@ -867,5 +867,5 @@ export function toolTitle(name: string) {
 
 /** Used by the MCP route to describe the server. */
 export const SERVER_INSTRUCTIONS =
-  "PropMate is a real estate CRM for UAE brokerages. Use find_leads, get_lead, list_tasks, pipeline_summary, performance_report, deals_summary and search_offplan to answer questions; use log_activity, schedule_task, update_lead_status, update_lead, assign_lead, complete_task, create_lead, create_listing, set_listing_status, create_project, add_unit, set_unit_status and set_target to act. Times are Dubai time (UTC+4) and money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost. Confirm with the user before changing data.";
+  "Orqad AI CRM is a real estate CRM for UAE brokerages. Use find_leads, get_lead, list_tasks, pipeline_summary, performance_report, deals_summary and search_offplan to answer questions; use log_activity, schedule_task, update_lead_status, update_lead, assign_lead, complete_task, create_lead, create_listing, set_listing_status, create_project, add_unit, set_unit_status and set_target to act. Times are Dubai time (UTC+4) and money is AED. Lead statuses: new, follow_up, qualified, site_visit, negotiating, closed, lost. Confirm with the user before changing data.";
 

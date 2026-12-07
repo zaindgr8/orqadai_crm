@@ -104,7 +104,7 @@ export default async function SettingsPage() {
         </section>
 
         <section id="api" className="card min-w-0 scroll-mt-6 p-5">
-          <h2 className="font-semibold">PropMate API</h2>
+          <h2 className="font-semibold">Orqad AI CRM API</h2>
           <p className="text-xs text-slate-500">
             One key for everything: add leads from your website, Property Finder, Bayut, Meta or Zapier, and read or change leads, tasks, listings, projects, pipeline
             and reports from your own systems. Duplicates are merged automatically.
@@ -145,8 +145,8 @@ export default async function SettingsPage() {
         <p className="eyebrow">New</p>
         <h2 className="font-semibold">AI assistant</h2>
         <p className="mb-4 max-w-2xl text-xs text-slate-500">
-          Chat with PropMate using your own Claude, ChatGPT, Gemini or Muse Spark key. It answers questions about leads, listings and reports, and does the work for you:
-          logs calls, books site visits, adds listings and more. Everyone in your team uses the company key, and each person only sees what they can see in PropMate.
+          Chat with Nova, your AI sales teammate, using your own Claude, ChatGPT, Gemini or Muse Spark key. It answers questions about leads, listings and reports, and does the work for you:
+          logs calls, books site visits, adds listings and more. Everyone in your team uses the company key, and each person only sees what they can see in Orqad AI CRM.
         </p>
         <AiKeyForm
           current={ai ? { ...ai, updatedAt: ai.updatedAt.toISOString() } : null}
@@ -158,10 +158,10 @@ export default async function SettingsPage() {
       <section id="ai-connector" className="card mt-6 scroll-mt-6 p-5">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Connect outside AI apps (PropMate MCP)</h2>
+            <h2 className="font-semibold">Connect outside AI apps (Orqad AI CRM MCP)</h2>
             <p className="max-w-2xl text-xs text-slate-500">
-              Personal tokens work for AI apps (Claude, Cursor, Meta Muse) and for the PropMate API, with your own access. Use PropMate from any MCP-compatible assistant. Ask about your leads, tasks and reports in plain English, and let it log calls,
-              book site visits and update statuses for you. It sees exactly what you can see in PropMate.
+              Personal tokens work for AI apps (Claude, Cursor, Meta Muse) and for the Orqad AI CRM API, with your own access. Use Orqad AI CRM from any MCP-compatible assistant. Ask about your leads, tasks and reports in plain English, and let it log calls,
+              book site visits and update statuses for you. It sees exactly what you can see in Orqad AI CRM.
             </p>
           </div>
         </div>

@@ -366,7 +366,7 @@ export function AssistantChat({
             }}
             rows={1}
             maxLength={8000}
-            placeholder={hasPending ? "Confirm above, or type something else…" : "Ask or tell PropMate what to do…"}
+            placeholder={hasPending ? "Confirm above, or type something else…" : "Ask Nova or tell it what to do…"}
             className="input max-h-40 min-h-10 flex-1 resize-none py-2.5 text-sm"
           />
           <button disabled={busy || !input.trim()} className="btn-primary h-10 shrink-0 px-4 text-sm">Send</button>

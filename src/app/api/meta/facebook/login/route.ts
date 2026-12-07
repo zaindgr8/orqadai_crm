@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Start Facebook Login for Business: send the user to Facebook to pick a Page.
- * Scopes are the ones PropMate's App Review covers: read the Page, manage its
+ * Scopes are the ones Orqad AI CRM's App Review covers: read the Page, manage its
  * metadata (needed to subscribe to lead webhooks) and read its leads.
  */
 const SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_metadata", "leads_retrieval", "business_management"];

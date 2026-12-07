@@ -67,7 +67,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
         <div className="card grid place-items-center gap-3 p-12 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-mint-soft text-brand-dark"><Icon name="building" className="h-6 w-6" /></span>
           <p className="font-display text-lg font-bold">{q || tab !== "all" ? "No listings match" : "Add your first listing"}</p>
-          <p className="max-w-sm text-sm text-slate-500">Keep every property in one place. PropMate shows which open leads match each listing, so agents know who to call.</p>
+          <p className="max-w-sm text-sm text-slate-500">Keep every property in one place. Orqad AI CRM shows which open leads match each listing, so agents know who to call.</p>
           <Link href="/listings/new" className="btn-primary">Add listing</Link>
         </div>
       ) : (

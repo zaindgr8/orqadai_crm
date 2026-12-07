@@ -259,7 +259,7 @@ export async function addTeamMemberAction(_: FormState, formData: FormData): Pro
     .from(schema.users)
     .where(eq(schema.users.email, parsed.data.email))
     .limit(1);
-  if (taken) return { error: "Someone with this email already has a PropMate account." };
+  if (taken) return { error: "Someone with this email already has a Orqad AI CRM account." };
 
   const [{ n: activeUsers }] = await db
     .select({ n: count() })

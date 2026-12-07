@@ -27,7 +27,7 @@ export function PortalKeyForm({ portal }: { portal: PortalKey }) {
       ))}
       {state?.error && <p className="text-sm text-coral-dark">{state.error}</p>}
       <button disabled={pending} className="btn-primary h-10 px-4 text-sm">{pending ? "Saving…" : "Save key"}</button>
-      <p className="text-xs text-slate-500">Stored encrypted and never shown again. PropMate only uses it to receive your leads.</p>
+      <p className="text-xs text-slate-500">Stored encrypted and never shown again. Orqad AI CRM only uses it to receive your leads.</p>
     </form>
   );
 }

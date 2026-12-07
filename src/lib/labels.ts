@@ -98,14 +98,14 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
 };
 
 export const STATUS_STYLES: Record<LeadStatus, string> = {
-  // Coral is reserved for new leads; teal family for work in progress; ink for closed.
-  new: "bg-coral-soft text-coral-dark",
-  contacted: "bg-mint-soft text-brand-dark",
-  qualified: "bg-mint-soft text-brand-dark",
-  viewing: "bg-mint-soft text-brand-dark",
-  negotiation: "bg-sand text-ink",
-  won: "bg-ink text-white",
-  lost: "bg-slate-100 text-slate-500",
+  // Orqad pipeline stage colours (brand identity, CRM 03): always these.
+  new: "bg-stage-new text-[#1d4f91]",
+  contacted: "bg-stage-follow text-[#7a5600]",
+  qualified: "bg-stage-qualified text-[#11693f]",
+  viewing: "bg-stage-qualified text-[#11693f]",
+  negotiation: "bg-stage-proposal text-coral-dark",
+  won: "bg-stage-won text-violet",
+  lost: "bg-stage-lost text-slate-500",
 };
 
 export const PURPOSE_LABELS: Record<Purpose, string> = {

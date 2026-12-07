@@ -16,7 +16,7 @@ declare global {
 
 /**
  * WhatsApp Embedded Signup: opens Facebook's signup flow, then sends the code
- * to PropMate, which exchanges it for a token and stores the number.
+ * to Orqad AI CRM, which exchanges it for a token and stores the number.
  * The App ID and config ID are public identifiers, not secrets.
  */
 export function WhatsAppConnect({ appId, configId }: { appId: string; configId: string }) {
@@ -73,7 +73,7 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
           setDone(`${data.name}${data.phoneNumber ? ` (${data.phoneNumber})` : ""} is connected.`);
           window.location.reload();
         } catch {
-          setError("Could not reach PropMate. Try again.");
+          setError("Could not reach Orqad AI CRM. Try again.");
           setBusy(false);
         }
       },

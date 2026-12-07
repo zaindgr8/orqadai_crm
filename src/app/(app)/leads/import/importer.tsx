@@ -296,11 +296,11 @@ export function Importer({
           <ul className="list-disc space-y-1 pl-5">
             <li>Phone numbers are put in international format (050… becomes +97150…).</li>
             <li>Budgets like &quot;1.2-1.5M&quot; or &quot;AED 800k&quot;, and &quot;2BR&quot; or &quot;Studio&quot;, become numbers.</li>
-            <li>Rows with the same phone or email are merged, and contacts already in PropMate are flagged.</li>
+            <li>Rows with the same phone or email are merged, and contacts already in your CRM are flagged.</li>
             <li>Columns that don&apos;t fit a field are kept in the lead&apos;s notes, so nothing is lost.</li>
             <li>{aiReady ? "Your AI assistant can read free-text notes and fill in area, budget, bedrooms and type." : "Connect an AI key in Settings → AI assistant and AI will also fill in details from free-text notes."}</li>
           </ul>
-          <button type="button" className="text-brand hover:underline" onClick={() => downloadCsv(TEMPLATE_CSV, "propmate-leads-template.csv")}>Download a template</button>
+          <button type="button" className="text-brand hover:underline" onClick={() => downloadCsv(TEMPLATE_CSV, "orqad-crm-leads-template.csv")}>Download a template</button>
         </aside>
       </div>
     );
@@ -328,7 +328,7 @@ export function Importer({
         </div>
         <div className="grid grid-cols-3 gap-3 text-center">
           <Stat n={result.created} label="New leads" tone="text-brand" />
-          <Stat n={result.existing} label={skipExisting ? "Already in PropMate (left as is)" : "Already in PropMate (enquiry added)"} />
+          <Stat n={result.existing} label={skipExisting ? "Already in your CRM (left as is)" : "Already in your CRM (enquiry added)"} />
           <Stat n={notImported} label="Not imported" tone={notImported ? "text-coral-dark" : undefined} />
         </div>
         {manager && Object.keys(result.byAgent).length > 0 && (
@@ -438,7 +438,7 @@ export function Importer({
             )}
             <Check checked={createTask} onChange={setCreateTask}>Add a &quot;call&quot; task for each new lead, due tomorrow</Check>
             <div className="space-y-1.5 text-sm">
-              <p className="label">If a contact is already in PropMate</p>
+              <p className="label">If a contact is already in your CRM</p>
               <Radio checked={skipExisting} onChange={() => setSkipExisting(true)}>Leave the existing lead as it is</Radio>
               <Radio checked={!skipExisting} onChange={() => setSkipExisting(false)}>Log it on the existing lead as a repeat enquiry</Radio>
             </div>
@@ -451,7 +451,7 @@ export function Importer({
               [
                 ["all", "All", counts.all],
                 ["ready", "New", counts.ready],
-                ["existing", "Already in PropMate", counts.existing],
+                ["existing", "Already in your CRM", counts.existing],
                 ["fixed", "Cleaned up", counts.fixed],
                 ["skipped", "Won't import", counts.skipped],
               ] as [Filter, string, number][]
@@ -499,7 +499,7 @@ export function Importer({
                       <p className="font-medium">{r.lead.name || "—"}</p>
                       <div className="mt-0.5 flex flex-wrap gap-1">
                         {r.skip && <Badge tone="coral">{r.skip}</Badge>}
-                        {r.existing && <Badge tone="sand">Already in PropMate</Badge>}
+                        {r.existing && <Badge tone="sand">Already in your CRM</Badge>}
                         {r.ai && <Badge tone="brand">AI</Badge>}
                         {r.lead.agent && manager && <Badge>{r.lead.agent}</Badge>}
                       </div>
@@ -536,7 +536,7 @@ export function Importer({
         <p className="text-sm text-slate-600">
           <strong className="text-ink">{sendCount.toLocaleString()}</strong> {sendCount === 1 ? "row" : "rows"} will be imported
           {counts.skipped > 0 && <> · {counts.skipped.toLocaleString()} skipped</>}
-          {skipExisting && counts.existing > 0 && <> · {counts.existing.toLocaleString()} already in PropMate left as is</>}
+          {skipExisting && counts.existing > 0 && <> · {counts.existing.toLocaleString()} already in your CRM left as is</>}
         </p>
         <button type="button" className="btn-primary ml-auto" disabled={!sendCount || !!aiProgress} onClick={runImport}>
           Import {sendCount.toLocaleString()} {sendCount === 1 ? "lead" : "leads"}

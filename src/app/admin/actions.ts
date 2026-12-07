@@ -89,7 +89,7 @@ export async function createCompanyAction(_: AdminFormState, formData: FormData)
   const d = parsed.data;
 
   const [taken] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, d.email)).limit(1);
-  if (taken) return { error: "This email already has a PropMate account." };
+  if (taken) return { error: "This email already has a Orqad AI CRM account." };
 
   const passwordHash = await bcrypt.hash(d.password, 12);
   const orgId = await db.transaction(async (tx) => {
@@ -134,7 +134,7 @@ export async function adminAddUserAction(orgId: string, _: AdminFormState, formD
   const parsed = AddUserForm.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form" };
   const [taken] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, parsed.data.email)).limit(1);
-  if (taken) return { error: "This email already has a PropMate account." };
+  if (taken) return { error: "This email already has a Orqad AI CRM account." };
   await db.insert(schema.users).values({
     orgId,
     name: parsed.data.name,

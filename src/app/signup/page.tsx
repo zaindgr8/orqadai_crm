@@ -13,7 +13,7 @@ export default async function SignupPage() {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-md">
-        <Link href="/" aria-label="PropMate home"><Logo /></Link>
+        <Link href="/" aria-label="Orqad AI CRM home"><Logo /></Link>
         <h1 className="mt-8 text-2xl font-bold">Create your workspace</h1>
         <p className="mt-1 text-sm text-slate-500">It takes under a minute. You can add your agents next.</p>
         <SignupForm />

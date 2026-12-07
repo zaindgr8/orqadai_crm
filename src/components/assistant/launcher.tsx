@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
+import { LogoMark } from "@/components/logo";
 import { AssistantChat, type AssistantStatus, type ChatContext } from "./chat";
 
 function contextFrom(path: string): ChatContext {
@@ -12,7 +13,7 @@ function contextFrom(path: string): ChatContext {
   return { type: m[1] === "leads" ? "lead" : m[1] === "listings" ? "listing" : "project", id: m[2] };
 }
 
-/** "Ask PropMate" button on every screen, opening the assistant in a side panel. */
+/** "Ask Nova" button on every screen, opening the assistant in a side panel. */
 export function AssistantLauncher() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -38,7 +39,7 @@ export function AssistantLauncher() {
 
   if (path.startsWith("/assistant")) return null;
 
-  const label = context ? `Ask about this ${context.type}` : "Ask PropMate";
+  const label = context ? `Ask about this ${context.type}` : "Ask Nova";
 
   return (
     <>
@@ -49,10 +50,10 @@ export function AssistantLauncher() {
             setOpen(true);
             void loadStatus();
           }}
-          className="fixed z-40 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="fixed z-40 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           style={{ right: "max(1rem, env(safe-area-inset-right))", bottom: "max(1rem, env(safe-area-inset-bottom))" }}
         >
-          <Icon name="sparkles" className="h-4 w-4 text-mint" />
+          <LogoMark size={20} />
           {label}
         </button>
       )}

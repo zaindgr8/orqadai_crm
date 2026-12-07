@@ -164,7 +164,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
           )}
           {lead.email && <a href={`mailto:${lead.email}`} className="btn-secondary">Email</a>}
           <Link href={`/deals/new?lead=${lead.id}`} className="btn-primary">Record deal</Link>
-          <Link href="/integrations#cloud_calling" className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 text-xs text-slate-500 hover:border-brand hover:text-brand" title="Call from PropMate with call recording">
+          <Link href="/integrations#cloud_calling" className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 text-xs text-slate-500 hover:border-brand hover:text-brand" title="Call from Orqad AI CRM with call recording">
             Record calls <span className="rounded-full bg-sand px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Coming soon</span>
           </Link>
         </div>
@@ -211,7 +211,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
                   From {waConnection.name}{waConnection.phoneNumber ? ` (${waConnection.phoneNumber})` : ""} · replies land here automatically.
                 </p>
               ) : (
-                <p className="mb-3 text-xs text-slate-500">Connect WhatsApp in Integrations to message from PropMate. The button above opens your own WhatsApp for now.</p>
+                <p className="mb-3 text-xs text-slate-500">Connect WhatsApp in Integrations to message from Orqad AI CRM. The button above opens your own WhatsApp for now.</p>
               )}
               {waMessages.length > 0 ? (
                 <ul className="mb-4 space-y-2">

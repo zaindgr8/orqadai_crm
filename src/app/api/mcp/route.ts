@@ -3,9 +3,9 @@ import { authenticateBearer, tokenProblem } from "@/server/mcp/auth";
 import { callTool, isReadOnlyTool, listTools, SERVER_INSTRUCTIONS } from "@/server/mcp/tools";
 
 /**
- * PropMate MCP server (Model Context Protocol, Streamable HTTP, stateless JSON responses).
+ * Orqad AI CRM MCP server (Model Context Protocol, Streamable HTTP, stateless JSON responses).
  * Connect from Claude, ChatGPT, Cursor and other MCP clients with:
- *   URL:    https://<your PropMate domain>/api/mcp
+ *   URL:    https://<your Orqad AI CRM domain>/api/mcp
  *   Header: Authorization: Bearer pm_pat_…   (create a token in Settings → AI assistant)
  */
 
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   if (!session) {
     return NextResponse.json(rpcError(null, -32001, `Unauthorized. ${tokenProblem(header)}`), {
       status: 401,
-      headers: { "WWW-Authenticate": 'Bearer realm="PropMate MCP"' },
+      headers: { "WWW-Authenticate": 'Bearer realm="Orqad AI CRM MCP"' },
     });
   }
 
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
           result: {
             protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "propmate", title: "PropMate CRM", version: "1.0.0" },
+            serverInfo: { name: "propmate", title: "Orqad AI CRM", version: "1.0.0" },
             instructions: `${SERVER_INSTRUCTIONS} You are connected as ${session.user.name} (${session.user.role}) at ${session.org.name}.`,
           },
         };
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       case "tools/call": {
         const name = String(m.params?.name ?? "");
         if (session.readOnly && !isReadOnlyTool(name)) {
-          return { jsonrpc: "2.0", id: m.id, result: { isError: true, content: [{ type: "text", text: "This token is read-only, so it can't change data. Create a read-and-write token in PropMate → Settings." }] } };
+          return { jsonrpc: "2.0", id: m.id, result: { isError: true, content: [{ type: "text", text: "This token is read-only, so it can't change data. Create a read-and-write token in Orqad AI CRM → Settings." }] } };
         }
         return { jsonrpc: "2.0", id: m.id, result: await callTool(session, name, m.params?.arguments) };
       }

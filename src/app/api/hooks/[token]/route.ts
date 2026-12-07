@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const row = await findConnection(token);
   if (!row || row.c.kind === "lead_email") return NextResponse.json({ error: "Unknown webhook address." }, { status: 404 });
   const c = row.c;
-  if (!c.active) return NextResponse.json({ error: "This webhook is switched off in PropMate." }, { status: 410 });
+  if (!c.active) return NextResponse.json({ error: "This webhook is switched off in Orqad AI CRM." }, { status: 410 });
 
   const body = await readBody(req);
   if (!body || typeof body !== "object") {
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (c.kind === "google_ads") {
     const g = body as GoogleAdsLead;
     if (!c.secret || !g.google_key || !same(String(g.google_key), c.secret)) {
-      await logFailure(c, "Google Ads sent the wrong key. Copy the key from PropMate into the lead form again.");
+      await logFailure(c, "Google Ads sent the wrong key. Copy the key from Orqad AI CRM into the lead form again.");
       return NextResponse.json({ error: "Wrong key." }, { status: 401 });
     }
     if (g.is_test) {
@@ -73,5 +73,5 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 export async function GET(_: NextRequest, ctx: Ctx) {
   const row = await findConnection((await ctx.params).token);
   if (!row || row.c.kind === "lead_email") return NextResponse.json({ error: "Unknown webhook address." }, { status: 404 });
-  return NextResponse.json({ ok: true, message: "PropMate webhook is ready. Send leads with POST." });
+  return NextResponse.json({ ok: true, message: "Orqad AI CRM webhook is ready. Send leads with POST." });
 }

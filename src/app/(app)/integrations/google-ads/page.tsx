@@ -23,7 +23,7 @@ export default async function GoogleAdsPage() {
   return (
     <>
       <Link href="/integrations" className="text-sm text-slate-500 hover:text-brand">← Integrations</Link>
-      <PageHeader title="Google Ads lead forms" subtitle="Leads from your Google Ads lead forms arrive in PropMate instantly. No Zapier needed." />
+      <PageHeader title="Google Ads lead forms" subtitle="Leads from your Google Ads lead forms arrive in Orqad AI CRM instantly. No Zapier needed." />
 
       <section className="card p-5">
         {conn ? (

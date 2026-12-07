@@ -32,12 +32,12 @@ export default async function LeadEmailPage({ searchParams }: PageProps<"/integr
   return (
     <>
       <Link href="/integrations" className="text-sm text-slate-500 hover:text-brand">← Integrations</Link>
-      <PageHeader title="Lead email address" subtitle={portal ? `Get ${portal.name} leads into PropMate` : "Property Finder, Bayut, Dubizzle and any enquiry email, straight into PropMate"} />
+      <PageHeader title="Lead email address" subtitle={portal ? `Get ${portal.name} leads into Orqad AI CRM` : "Property Finder, Bayut, Dubizzle and any enquiry email, straight into Orqad AI CRM"} />
 
       <section className="card p-5">
         <h2 className="font-semibold">Your address</h2>
         <p className="mb-4 text-sm text-slate-500">
-          Anything sent or forwarded here becomes a lead. PropMate reads the name, phone, email and listing reference, spots which portal it came from, merges repeat enquiries,
+          Anything sent or forwarded here becomes a lead. Orqad AI CRM reads the name, phone, email and listing reference, spots which portal it came from, merges repeat enquiries,
           and assigns the lead with a 15-minute call task.
         </p>
         {!ready ? (
@@ -66,7 +66,7 @@ export default async function LeadEmailPage({ searchParams }: PageProps<"/integr
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
             <li>Sign in to your {portal ? portal.name : "Property Finder, Bayut or Dubizzle"} account.</li>
             <li>Open the settings for lead or enquiry notifications (sometimes under your profile, users or agents).</li>
-            <li>Add your PropMate lead email address as a notification email, and save.</li>
+            <li>Add your Orqad AI CRM lead email address as a notification email, and save.</li>
             <li>Send yourself a test enquiry from one of your listings. It appears below within a minute.</li>
           </ol>
           <p className="mt-3 text-xs text-slate-500">Can&apos;t find the setting? Use option 2, or ask your portal account manager to add the address for you.</p>
@@ -77,26 +77,26 @@ export default async function LeadEmailPage({ searchParams }: PageProps<"/integr
           <p className="mt-1 text-sm text-slate-500">Works with any portal. Only portal emails are forwarded, nothing else.</p>
           <h3 className="mt-4 text-sm font-semibold">Gmail</h3>
           <ol className="mt-1 list-decimal space-y-1.5 pl-5 text-sm">
-            <li>Gmail → ⚙️ Settings → See all settings → <b>Forwarding and POP/IMAP</b> → <b>Add a forwarding address</b>. Paste your PropMate address → Next → Proceed.</li>
-            <li>Gmail sends a confirmation code to PropMate. <b>It appears below under &ldquo;What arrived&rdquo;.</b> Type it into Gmail and press Verify.</li>
-            <li>In the Gmail search box type <code className="rounded bg-canvas px-1">{filter}</code> → click the options icon → <b>Create filter</b> → tick <b>Forward it to</b> your PropMate address → Create filter.</li>
+            <li>Gmail → ⚙️ Settings → See all settings → <b>Forwarding and POP/IMAP</b> → <b>Add a forwarding address</b>. Paste your Orqad AI CRM address → Next → Proceed.</li>
+            <li>Gmail sends a confirmation code to Orqad AI CRM. <b>It appears below under &ldquo;What arrived&rdquo;.</b> Type it into Gmail and press Verify.</li>
+            <li>In the Gmail search box type <code className="rounded bg-canvas px-1">{filter}</code> → click the options icon → <b>Create filter</b> → tick <b>Forward it to</b> your Orqad AI CRM address → Create filter.</li>
           </ol>
           <h3 className="mt-4 text-sm font-semibold">Outlook / Microsoft 365</h3>
           <ol className="mt-1 list-decimal space-y-1.5 pl-5 text-sm">
             <li>Outlook → Settings → Mail → <b>Rules</b> → Add new rule.</li>
             <li>Condition: <b>From</b> contains {portal ? portal.filter : "propertyfinder, bayut, dubizzle"}.</li>
-            <li>Action: <b>Forward to</b> your PropMate address → Save.</li>
+            <li>Action: <b>Forward to</b> your Orqad AI CRM address → Save.</li>
           </ol>
           <p className="mt-3 text-xs text-slate-500">If Outlook refuses, your IT admin may need to allow forwarding outside the company.</p>
           <h3 className="mt-4 text-sm font-semibold">Zoho Mail</h3>
           <ol className="mt-1 list-decimal space-y-1.5 pl-5 text-sm">
             <li>Zoho Mail → Settings → <b>Filters</b> → New filter.</li>
-            <li>When <b>Sender</b> contains {portal ? portal.filter : "propertyfinder, bayut or dubizzle"} → action <b>Forward to</b> your PropMate address → Save.</li>
+            <li>When <b>Sender</b> contains {portal ? portal.filter : "propertyfinder, bayut or dubizzle"} → action <b>Forward to</b> your Orqad AI CRM address → Save.</li>
             <li>If Zoho asks to verify the address, the verification email appears below under &ldquo;What arrived&rdquo;. Open its link or copy its code.</li>
           </ol>
           <h3 className="mt-4 text-sm font-semibold">Any other email (company domain, cPanel, Yahoo…)</h3>
           <p className="mt-1 text-sm">
-            Look for <b>Filters</b>, <b>Rules</b> or <b>Forwarding</b> in your mail settings and forward emails from the portal to your PropMate address. Any confirmation email from your provider shows below.
+            Look for <b>Filters</b>, <b>Rules</b> or <b>Forwarding</b> in your mail settings and forward emails from the portal to your Orqad AI CRM address. Any confirmation email from your provider shows below.
           </p>
         </section>
       </div>

@@ -44,14 +44,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="relative z-30 flex shrink-0 flex-col bg-ink md:sticky md:top-0 md:h-screen md:w-60">
         <div className="flex items-center justify-between gap-3 px-4 py-4 md:block">
           <div className="flex items-center justify-between gap-2">
-            <Link href="/dashboard" aria-label="PropMate dashboard">
-              <Logo light />
+            <Link href="/dashboard" aria-label="Orqad AI CRM dashboard">
+              <Logo light size={30} />
             </Link>
             <NotificationBell />
           </div>
           <p className="mt-1 hidden truncate text-xs text-white/50 md:block">{org.name}</p>
           {/* The one action agents need most, always one tap away */}
-          <Link href="/leads/new" className="btn h-9 bg-brand px-3 text-white hover:bg-brand-dark md:mt-5 md:w-full">
+          <Link href="/leads/new" className="btn h-9 rounded-full bg-coral px-3 text-ink hover:bg-[#ff6a47] md:mt-5 md:w-full">
             <Icon name="plus" /> <span>Add lead</span>
           </Link>
         </div>

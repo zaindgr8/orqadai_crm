@@ -60,7 +60,7 @@ export const getCurrentUser = cache(async () => {
   }
 });
 
-/** Whether a company may use PropMate right now (approved, not suspended, not expired). */
+/** Whether a company may use Orqad AI CRM right now (approved, not suspended, not expired). */
 export function orgHasAccess(org: schema.Organization, now = new Date()) {
   return org.status === "active" && (!org.accessUntil || org.accessUntil > now);
 }

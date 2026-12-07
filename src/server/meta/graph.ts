@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
- * Meta Graph API calls for the PropMate app (App ID 1892860892071316).
+ * Meta Graph API calls for the Orqad AI CRM app (App ID 1892860892071316).
  * Every call here runs server-side. The App Secret never leaves the server.
  */
 export const GRAPH_VERSION = "v21.0";
@@ -125,7 +125,7 @@ const FIRST = (fields: MetaLeadField[], names: string[]): string | null => {
   return null;
 };
 
-/** Turn leadgen field_data into the fields PropMate needs. Anything else goes into the message. */
+/** Turn leadgen field_data into the fields Orqad AI CRM needs. Anything else goes into the message. */
 export function mapLeadFields(lead: MetaLeadgen): { name: string; email: string | null; phone: string | null; message: string } {
   const f = lead.field_data ?? [];
   const first = FIRST(f, ["first_name"]);

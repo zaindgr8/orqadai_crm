@@ -23,7 +23,7 @@ export type MapPin = {
 const TILE = 256;
 const MIN_Z = 3;
 const MAX_Z = 18;
-const BAND = ["bg-brand", "bg-amber-500", "bg-coral"] as const;
+const BAND = ["bg-emerald-500", "bg-amber-400", "bg-coral"] as const;
 
 /** Lat/lng to world pixels at zoom 0 (0..256). */
 function world(lat: number, lng: number) {
@@ -366,8 +366,8 @@ export function OffplanMap({
         {!single && (
           <div data-nodrag className="absolute bottom-2 left-2 flex items-center gap-2 rounded-md bg-white/90 px-2 py-1 text-[10px] text-slate-600 shadow-sm">
             <span>Price per sq ft</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand" />Lower</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" />Mid</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" />Lower</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400" />Mid</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-coral" />Higher</span>
           </div>
         )}

@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { pickFacebookPageAction } from "@/app/(app)/integrations/connect/meta-actions";
 
-/** Pick one of the Pages from the Facebook login to connect to PropMate. */
+/** Pick one of the Pages from the Facebook login to connect to Orqad AI CRM. */
 export function MetaPagePicker({ pages }: { pages: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(pickFacebookPageAction, undefined);
   if (pages.length === 0) {
@@ -17,7 +17,7 @@ export function MetaPagePicker({ pages }: { pages: { id: string; name: string }[
           <option key={p.id} value={p.id}>{p.name}</option>
         ))}
       </select>
-      <p className="text-xs text-slate-500">Leads from this Page&apos;s forms will arrive in PropMate, tagged with the campaign.</p>
+      <p className="text-xs text-slate-500">Leads from this Page&apos;s forms will arrive in Orqad AI CRM, tagged with the campaign.</p>
       {state?.error && <p className="text-sm text-coral-dark">{state.error}</p>}
       {state?.ok && <p className="text-sm text-brand-dark">{state.ok}</p>}
       <button disabled={pending} className="btn-primary h-10 px-4 text-sm">{pending ? "Connecting…" : "Connect this Page"}</button>

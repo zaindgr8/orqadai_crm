@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/server/auth";
-import { Logo } from "@/components/logo";
+import { Logo, LogoMark } from "@/components/logo";
 import { Icon, type IconName } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "PropMate · Checkmate every deal",
+  title: { absolute: "Orqad AI CRM · Where Business Meets Intelligence." },
   description:
-    "The simple real estate CRM for the UAE: every lead in one place, every follow-up on time. Bayut, Property Finder, Dubizzle, Meta and WhatsApp, in one CRM.",
+    "Orqad AI CRM is the AI-powered real estate CRM for the UAE. Bayut, Property Finder, Dubizzle, Meta and WhatsApp leads in one pipeline, with Nova, your AI sales teammate. You approve, and you close.",
 };
 
 const SOURCES = ["Property Finder", "Bayut", "Dubizzle", "Meta Ads", "Google Ads", "Your website", "WhatsApp", "Referrals", "Walk-ins"];
@@ -85,24 +85,30 @@ const DASHBOARD = [
 ] as const;
 
 const ROADMAP: { icon: IconName; title: string; body: string }[] = [
-  { icon: "building", title: "Listings and portal publishing", body: "Manage inventory once and publish to Property Finder, Bayut and Dubizzle feeds." },
-  { icon: "globe", title: "Native portal and ad connectors", body: "Direct lead sync from portals, Meta Lead Ads and Google lead forms." },
-  { icon: "chat", title: "WhatsApp Business inbox", body: "Chat with leads from inside PropMate, with templates and history on the timeline." },
-  { icon: "sparkles", title: "AI assistant", body: "Smarter scoring, suggested replies, and answers to “who needs a call today?”" },
   { icon: "smartphone", title: "Mobile app", body: "iOS and Android for agents in the field, with calls logged automatically." },
-  { icon: "target", title: "Targets and attendance", body: "Monthly goals per agent and check-in tracking for office and field teams." },
-  { icon: "file", title: "Off-plan projects and KYC", body: "Developer projects, unit inventory, and a KYC / AML checklist per deal." },
   { icon: "funnel", title: "Assignment rules", body: "Route by source, area, project or language, and auto-reassign missed leads." },
+  { icon: "building", title: "Portal publishing", body: "Manage listings once and publish them to Property Finder, Bayut and Dubizzle." },
+  { icon: "file", title: "KYC and AML per deal", body: "A checklist and document store for every deal, ready for compliance checks." },
+];
+
+/** Built and live today: the newer modules. */
+const NEW_TODAY: { icon: IconName; title: string; body: string }[] = [
+  { icon: "sparkles", title: "Nova, your AI teammate", body: "Ask about your pipeline in plain words and get your next move. Runs on your own AI key." },
+  { icon: "chat", title: "Meta and WhatsApp", body: "Facebook lead forms and WhatsApp Business connected to the lead timeline." },
+  { icon: "globe", title: "Every UAE off-plan launch", body: "Prices, payment plans and handover dates on an interactive map, refreshed daily." },
+  { icon: "file", title: "Branded brochures", body: "Share a project brochure with your name and number, and see when the client opens it." },
+  { icon: "wallet", title: "Deals and commission", body: "Track every deal from offer to transfer, with commission per agent." },
+  { icon: "layers", title: "Bulk lead import", body: "Bring your old CRM's leads over from Excel, CSV or Google Sheets, cleaned up automatically." },
 ];
 
 const FAQ = [
   {
-    q: "Who is PropMate for?",
+    q: "Who is Orqad AI CRM for?",
     a: "Real estate brokerages, developers' sales teams and independent agents, starting with Dubai and the wider UAE.",
   },
   {
     q: "Can I bring in leads from Property Finder, Bayut and Dubizzle?",
-    a: "Yes. Today you send leads to PropMate's lead API from your website, Zapier or any tool that can post a webhook. Native one-click portal connectors are on the roadmap.",
+    a: "Yes. Connect each portal from Integrations, or send leads to your Orqad AI CRM lead API from your website, Zapier or any tool that can post a webhook. Meta lead forms and WhatsApp connect in a few clicks.",
   },
   {
     q: "How does lead assignment work?",
@@ -113,44 +119,48 @@ const FAQ = [
     a: "No. Agents only see the leads and tasks assigned to them. Owners and managers see the whole company.",
   },
   {
+    q: "What is Orqad AI?",
+    a: "Orqad AI is the family of AI teammates for business. Orqad AI CRM is its sales teammate, Nova, built for real estate teams in the UAE.",
+  },
+  {
     q: "Where is my data stored?",
-    a: "In a managed PostgreSQL database with row-level security switched on. Only the PropMate server can read or write your data, and every company's data is kept separate.",
+    a: "In a managed PostgreSQL database with row-level security switched on. Only the Orqad AI CRM server can read or write your data, and every company's data is kept separate.",
   },
   {
     q: "How do I get started?",
-    a: "Create a workspace in under a minute, add your agents in Settings, then connect your first lead source with your API key.",
+    a: "Create a workspace in under a minute, add your agents, import your existing leads from a spreadsheet, then connect your first lead source.",
   },
 ];
 
 export default async function LandingPage() {
   const session = await getCurrentUser();
   const primaryHref = "/dashboard";
-  const primaryLabel = session ? "Go to your dashboard" : "Open your dashboard";
+  const primaryLabel = session ? "Go to your dashboard" : "Start my pipeline";
 
   return (
-    <div className="bg-canvas text-ink">
+    <div className="bg-cream text-ink">
       {/* Nav */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-ink/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-cream/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 md:px-6">
-          <Link href="/" aria-label="PropMate home">
-            <Logo light />
+          <Link href="/" aria-label="Orqad AI CRM home">
+            <Logo />
           </Link>
-          <nav className="hidden items-center gap-6 text-sm text-white/70 md:flex">
-            <a href="#features" className="hover:text-white">Features</a>
-            <a href="#dashboard" className="hover:text-white">Dashboard</a>
-            <a href="#dubai" className="hover:text-white">Built for Dubai</a>
-            <a href="#roadmap" className="hover:text-white">Roadmap</a>
-            <a href="#faq" className="hover:text-white">FAQ</a>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-slate md:flex">
+            <a href="#features" className="hover:text-ink">Features</a>
+            <a href="#dashboard" className="hover:text-ink">Dashboard</a>
+            <a href="#dubai" className="hover:text-ink">Built for Dubai</a>
+            <a href="#roadmap" className="hover:text-ink">Roadmap</a>
+            <a href="#faq" className="hover:text-ink">FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
             {session ? (
-              <Link href="/dashboard" className="btn h-9 bg-mint text-ink hover:bg-white">
+              <Link href="/dashboard" className="btn h-10 rounded-full bg-ink px-5 text-white hover:bg-ink-soft">
                 Dashboard <Icon name="arrowRight" />
               </Link>
             ) : (
               <>
-                <Link href="/login" className="hidden px-3 text-sm text-white/80 hover:text-white sm:block">Sign in</Link>
-                <Link href="/signup" className="btn h-9 bg-mint text-ink hover:bg-white">Get started</Link>
+                <Link href="/login" className="hidden px-3 text-sm font-medium text-slate hover:text-ink sm:block">Sign in</Link>
+                <Link href="/signup" className="btn h-10 rounded-full bg-ink px-5 text-white hover:bg-ink-soft">Get started</Link>
               </>
             )}
           </div>
@@ -158,32 +168,27 @@ export default async function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section className="checker relative overflow-hidden bg-ink text-white">
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-16 md:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+      <section className="relative overflow-hidden">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-14 md:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-coral" /> The simple real estate CRM for the UAE
+            <p className="inline-flex rounded-full bg-peach px-3 py-1 text-xs font-extrabold uppercase tracking-[0.18em] text-coral-dark">
+              AI-powered CRM · for UAE real estate
             </p>
-            <h1 className="mt-6 text-4xl font-bold leading-[1.05] md:text-7xl">
-              Checkmate every{" "}
-              <span className="whitespace-nowrap rounded-xl bg-ink-soft px-3 text-coral">deal.</span>
+            <h1 className="mt-6 text-5xl font-extrabold leading-[1.02] tracking-[-0.04em] md:text-7xl">
+              Where Business Meets Intelligence<span className="text-coral">.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-white/70">
-              Every lead in one place, every follow-up on time. Bayut, Property Finder, Dubizzle, Meta and WhatsApp, in
-              one CRM your agents can use from day one.
+            <p className="mt-6 max-w-xl text-lg text-slate">
+              Every lead from Bayut, Property Finder, Dubizzle, Meta and WhatsApp in one pipeline. Nova, your AI sales teammate,
+              keeps every follow-up on time and tells you who to call next. You approve, and you close.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href={primaryHref} className="btn h-11 bg-mint px-5 text-base text-ink hover:bg-white">
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link href={primaryHref} className="btn h-12 rounded-full bg-ink px-6 text-base text-white hover:bg-ink-soft">
                 {primaryLabel} <Icon name="arrowRight" />
               </Link>
-              {!session && (
-                <Link href="/signup" className="btn h-11 border border-white/20 px-5 text-base text-white hover:bg-white/10">
-                  Create a free workspace
-                </Link>
-              )}
+              <span className="text-sm text-slate">Part of the <span className="font-semibold text-violet">Orqad AI</span> family</span>
             </div>
-            <p className="mt-4 text-xs text-white/50">
-              {session ? "You're signed in." : "Set up in under a minute. Your dashboard link takes you to sign in or sign up."}
+            <p className="mt-4 text-xs text-slate/80">
+              {session ? "You're signed in." : "Set up in under a minute. Bring your existing leads from a spreadsheet."}
             </p>
           </div>
           <HeroMock />
@@ -191,12 +196,12 @@ export default async function LandingPage() {
       </section>
 
       {/* Sources */}
-      <section className="border-b border-line bg-white">
+      <section className="border-y border-line bg-white">
         <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
-          <p className="text-center text-xs font-medium uppercase tracking-[0.2em] text-slate-400">One pipeline for leads from</p>
+          <p className="text-center text-xs font-bold uppercase tracking-[0.2em] text-slate/70">One pipeline for leads from</p>
           <ul className="mt-5 flex flex-wrap justify-center gap-2">
             {SOURCES.map((s) => (
-              <li key={s} className="rounded-full border border-line bg-canvas px-4 py-1.5 text-sm font-medium text-ink/80">{s}</li>
+              <li key={s} className="rounded-full border border-line bg-cream px-4 py-1.5 text-sm font-medium text-ink/80">{s}</li>
             ))}
           </ul>
         </div>
@@ -207,17 +212,35 @@ export default async function LandingPage() {
         <SectionTitle eyebrow="How it works" title="From enquiry to deal in three steps" />
         <ol className="mt-12 grid gap-6 md:grid-cols-3">
           {[
-            { n: "01", title: "Connect your sources", body: "Point your website, portals and ads at your PropMate lead API. Leads land in one place, duplicates merged." },
+            { n: "01", title: "Bring in your leads", body: "Connect portals, Meta and your website, or import your old CRM from a spreadsheet. Duplicates merged." },
             { n: "02", title: "Assign and follow up", body: "Each lead goes to the next agent instantly with a 15-minute call task. Every call and visit is logged." },
-            { n: "03", title: "Track and close", body: "Watch the funnel, source performance and agent leaderboard update live. Double down on what converts." },
+            { n: "03", title: "Approve and close", body: "Nova flags who needs a call and what to send. Watch sources, funnel and team update live." },
           ].map((s) => (
-            <li key={s.n} className="card relative overflow-hidden p-6">
-              <span className="font-display text-5xl font-bold text-brand/25">{s.n}</span>
-              <h3 className="mt-2 text-lg font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm text-slate-600">{s.body}</p>
+            <li key={s.n} className="relative overflow-hidden rounded-3xl border border-line bg-white p-6">
+              <span className="font-display text-5xl font-extrabold text-coral/40">{s.n}</span>
+              <h3 className="mt-2 text-lg font-bold">{s.title}</h3>
+              <p className="mt-2 text-sm text-slate">{s.body}</p>
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* New today */}
+      <section className="mx-auto max-w-6xl px-4 pb-20 md:px-6">
+        <div className="rounded-[2rem] bg-peach p-6 md:p-10">
+          <SectionTitle align="left" eyebrow="New in Orqad AI CRM" title="More than a lead list" />
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {NEW_TODAY.map((f) => (
+              <article key={f.title} className="rounded-2xl bg-white p-5">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-coral text-ink">
+                  <Icon name={f.icon} className="h-5 w-5" />
+                </span>
+                <h3 className="mt-3 font-bold">{f.title}</h3>
+                <p className="mt-1 text-sm text-slate">{f.body}</p>
+              </article>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Features */}
@@ -226,16 +249,16 @@ export default async function LandingPage() {
           <SectionTitle eyebrow="Everything included" title="All the tools your sales team needs" body="Every feature below is live today, in every workspace." />
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
-              <article key={f.title} className="group rounded-2xl border border-line bg-white p-6 transition hover:-translate-y-0.5 hover:border-brand">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-mint">
+              <article key={f.title} className="group rounded-3xl border border-line bg-white p-6 transition hover:-translate-y-0.5 hover:border-coral">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-coral">
                   <Icon name={f.icon} className="h-5 w-5" />
                 </span>
-                <h3 className="mt-4 font-semibold">{f.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-600">{f.body}</p>
+                <h3 className="mt-4 font-bold">{f.title}</h3>
+                <p className="mt-1.5 text-sm text-slate">{f.body}</p>
                 <ul className="mt-4 space-y-1.5">
                   {f.points.map((p) => (
-                    <li key={p} className="flex items-start gap-2 text-sm text-slate-700">
-                      <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> {p}
+                    <li key={p} className="flex items-start gap-2 text-sm text-ink/80">
+                      <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-coral-dark" /> {p}
                     </li>
                   ))}
                 </ul>
@@ -249,15 +272,15 @@ export default async function LandingPage() {
       <section id="dashboard" className="scroll-mt-16 mx-auto max-w-6xl px-4 py-20 md:px-6">
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <div>
-            <SectionTitle align="left" eyebrow="Analytics dashboard" title="Know what drives revenue" body="A live command centre for owners and managers, and a focused view for every agent. Filter by today, 7, 30 or 90 days, or by a single agent." />
-            <Link href={primaryHref} className="btn-primary mt-8 h-11 px-5">
+            <SectionTitle align="left" eyebrow="Analytics dashboard" title="Know what drives revenue" body="A live command centre for owners and managers, and a focused view for every agent. Filter by today, 7, 30 or 90 days, or by a single agent. Every number comes from your own data." />
+            <Link href={primaryHref} className="btn mt-8 h-12 rounded-full bg-ink px-6 text-white hover:bg-ink-soft">
               {primaryLabel} <Icon name="arrowRight" />
             </Link>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
             {DASHBOARD.map((d) => (
-              <li key={d.label} className="card flex items-start gap-3 p-4">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-mint-soft text-brand-dark">
+              <li key={d.label} className="flex items-start gap-3 rounded-2xl border border-line bg-white p-4">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-peach text-coral-dark">
                   <Icon name={d.icon} />
                 </span>
                 <span className="text-sm font-medium">{d.label}</span>
@@ -268,7 +291,7 @@ export default async function LandingPage() {
       </section>
 
       {/* Dubai */}
-      <section id="dubai" className="checker scroll-mt-16 relative overflow-hidden bg-ink py-20 text-white">
+      <section id="dubai" className="scroll-mt-16 relative overflow-hidden bg-ink py-20 text-white">
         <div className="relative mx-auto max-w-6xl px-4 md:px-6">
           <SectionTitle dark eyebrow="Built for the UAE" title="Made for how Dubai real estate works" />
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -278,13 +301,13 @@ export default async function LandingPage() {
               { icon: "phone", title: "UAE phone formats", body: "050, +971 and 00971 numbers matched as one person." },
               { icon: "clock", title: "Dubai time", body: "Days, greetings and reports follow Gulf Standard Time." },
               { icon: "building", title: "Portal-first", body: "Property Finder, Bayut and Dubizzle as first-class sources." },
-              { icon: "chat", title: "WhatsApp-ready", body: "Log WhatsApp conversations on the lead timeline." },
+              { icon: "chat", title: "WhatsApp-ready", body: "WhatsApp conversations on the lead timeline." },
               { icon: "globe", title: "International buyers", body: "Phone numbers from any country, normalised automatically." },
               { icon: "pin", title: "Areas and communities", body: "Track Marina, JVC, Downtown, Palm and more per lead." },
             ].map((x) => (
               <div key={x.title} className="rounded-2xl border border-white/10 bg-white/5 p-5">
-                <Icon name={x.icon as IconName} className="h-5 w-5 text-mint" />
-                <h3 className="mt-3 font-semibold">{x.title}</h3>
+                <Icon name={x.icon as IconName} className="h-5 w-5 text-coral" />
+                <h3 className="mt-3 font-bold">{x.title}</h3>
                 <p className="mt-1 text-sm text-white/60">{x.body}</p>
               </div>
             ))}
@@ -294,23 +317,23 @@ export default async function LandingPage() {
 
       {/* Security */}
       <section className="mx-auto max-w-6xl px-4 py-20 md:px-6">
-        <div className="card grid gap-8 p-8 md:grid-cols-[auto_1fr] md:p-10">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ink text-mint">
+        <div className="grid gap-8 rounded-3xl border border-line bg-white p-8 md:grid-cols-[auto_1fr] md:p-10">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ink text-coral">
             <Icon name="shield" className="h-7 w-7" />
           </span>
           <div>
-            <h2 className="text-2xl font-bold">Your data stays yours</h2>
-            <ul className="mt-4 grid gap-3 text-sm text-slate-700 sm:grid-cols-2">
+            <h2 className="text-2xl font-extrabold">Your data stays yours</h2>
+            <ul className="mt-4 grid gap-3 text-sm text-ink/80 sm:grid-cols-2">
               {[
                 "Every company's data is kept separate",
                 "Row-level security on every database table",
                 "Encrypted connections end to end",
                 "Passwords hashed, sessions signed and httpOnly",
                 "Role-based access for owners, managers and agents",
-                "API keys per workspace for lead intake",
+                "AI runs on your own key; nothing is sent without you",
               ].map((p) => (
                 <li key={p} className="flex items-start gap-2">
-                  <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> {p}
+                  <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-coral-dark" /> {p}
                 </li>
               ))}
             </ul>
@@ -321,16 +344,16 @@ export default async function LandingPage() {
       {/* Roadmap */}
       <section id="roadmap" className="scroll-mt-16 bg-white py-20">
         <div className="mx-auto max-w-6xl px-4 md:px-6">
-          <SectionTitle eyebrow="Coming soon" title="What we're building next" body="PropMate grows every month. These are on the way." />
+          <SectionTitle eyebrow="Coming soon" title="What we're building next" body="Orqad AI CRM grows every month. These are on the way." />
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {ROADMAP.map((r) => (
-              <article key={r.title} className="rounded-2xl border border-dashed border-line p-5">
+              <article key={r.title} className="rounded-3xl border border-dashed border-line p-5">
                 <div className="flex items-center justify-between">
                   <Icon name={r.icon} className="h-5 w-5 text-ink" />
-                  <span className="rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark">Soon</span>
+                  <span className="rounded-full bg-violet-soft px-2 py-0.5 text-[11px] font-bold text-violet">Soon</span>
                 </div>
-                <h3 className="mt-3 font-semibold">{r.title}</h3>
-                <p className="mt-1 text-sm text-slate-600">{r.body}</p>
+                <h3 className="mt-3 font-bold">{r.title}</h3>
+                <p className="mt-1 text-sm text-slate">{r.body}</p>
               </article>
             ))}
           </div>
@@ -340,14 +363,14 @@ export default async function LandingPage() {
       {/* FAQ */}
       <section id="faq" className="scroll-mt-16 mx-auto max-w-3xl px-4 py-20 md:px-6">
         <SectionTitle eyebrow="FAQ" title="Questions, answered" />
-        <div className="mt-10 divide-y divide-line rounded-2xl border border-line bg-white">
+        <div className="mt-10 divide-y divide-line rounded-3xl border border-line bg-white">
           {FAQ.map((f) => (
             <details key={f.q} className="group px-6 py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
                 {f.q}
-                <Icon name="plus" className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-45" />
+                <Icon name="plus" className="h-4 w-4 shrink-0 text-slate/60 transition group-open:rotate-45" />
               </summary>
-              <p className="mt-3 text-sm text-slate-600">{f.a}</p>
+              <p className="mt-3 text-sm text-slate">{f.a}</p>
             </details>
           ))}
         </div>
@@ -355,16 +378,17 @@ export default async function LandingPage() {
 
       {/* CTA */}
       <section className="px-4 pb-20 md:px-6">
-        <div className="checker relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-brand px-6 py-14 text-center text-white md:px-12">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-coral px-6 py-14 text-center text-ink md:px-12">
           <div className="relative">
-            <h2 className="text-3xl font-bold md:text-5xl">Your next move, closed.</h2>
-            <p className="mx-auto mt-3 max-w-xl text-white/80">Set up in under a minute. Your team works every lead from today.</p>
+            <LogoMark size={56} face="#ffffff" tail="#1b1a2e" />
+            <h2 className="mt-5 text-3xl font-extrabold md:text-5xl">Where Business Meets Intelligence.</h2>
+            <p className="mx-auto mt-3 max-w-xl text-ink/80">Set up in under a minute. Your team works every lead from today.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href={primaryHref} className="btn h-11 bg-white px-6 text-base text-ink hover:bg-mint-soft">
+              <Link href={primaryHref} className="btn h-12 rounded-full bg-ink px-6 text-base text-white hover:bg-ink-soft">
                 {primaryLabel} <Icon name="arrowRight" />
               </Link>
               {!session && (
-                <Link href="/login" className="btn h-11 border border-white/20 px-6 text-base text-white hover:bg-white/10">Sign in</Link>
+                <Link href="/login" className="btn h-12 rounded-full border border-ink/20 px-6 text-base text-ink hover:bg-white/30">Sign in</Link>
               )}
             </div>
           </div>
@@ -372,9 +396,12 @@ export default async function LandingPage() {
       </section>
 
       <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 md:px-6">
-          <Logo />
-          <p>PropMate is a product of Devmate Solutions · Dubai, UAE</p>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-slate md:px-6">
+          <div>
+            <Logo />
+            <p className="mt-2 text-xs"><span className="font-extrabold uppercase tracking-[0.18em] text-coral-dark">AI-powered CRM</span> <span className="text-violet">•</span> Where Business Meets Intelligence.</p>
+          </div>
+          <p>Orqad AI CRM is part of the <span className="font-semibold text-violet">Orqad AI</span> family · Dubai, UAE</p>
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:text-ink">Privacy Policy</Link>
             <Link href="/login" className="hover:text-ink">Sign in</Link>
@@ -401,86 +428,47 @@ function SectionTitle({
 }) {
   return (
     <div className={align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-xl"}>
-      <p className={`eyebrow ${dark ? "text-mint" : ""}`}>{eyebrow}</p>
-      <h2 className={`mt-3 text-3xl font-bold md:text-4xl ${dark ? "text-white" : ""}`}>{title}</h2>
-      {body && <p className={`mt-4 ${dark ? "text-white/60" : "text-slate-600"}`}>{body}</p>}
+      <p className={`eyebrow ${dark ? "text-coral" : ""}`}>{eyebrow}</p>
+      <h2 className={`mt-3 text-3xl font-extrabold md:text-4xl ${dark ? "text-white" : ""}`}>{title}</h2>
+      {body && <p className={`mt-4 ${dark ? "text-white/60" : "text-slate"}`}>{body}</p>}
     </div>
   );
 }
 
-/** Illustrative product preview built from the real dashboard's visual language. */
+/** Illustrative preview in the brand's "Nova at work" style. Sample data, clearly labelled. */
 function HeroMock() {
-  const bars = [3, 5, 4, 7, 6, 9, 8, 11, 9, 12, 10, 14];
+  const rows = [
+    { name: "Ahmed K. · 2-bed, Dubai Marina", note: "New lead from Bayut · call within 15 min", stage: "New lead", style: "bg-stage-new text-[#1d4f91]", face: "#ff7b5c" },
+    { name: "Priya S. · Villa, Dubai Hills", note: "Site visit booked for tomorrow 11:00", stage: "Follow-up", style: "bg-stage-follow text-[#7a5600]", face: "#34d399" },
+    { name: "Omar H. · Off-plan, JVC", note: "Budget and handover logged", stage: "Qualified", style: "bg-stage-qualified text-[#11693f]", face: "#ff7b5c" },
+  ];
   return (
-    <div className="relative" aria-label="Dashboard preview with sample data">
-      <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3 shadow-2xl shadow-black/40 backdrop-blur">
-        <div className="rounded-xl bg-canvas p-4 text-ink">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">Overview · last 30 days</p>
-            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] text-slate-500">Sample data</span>
+    <div className="relative" aria-label="Product preview with sample data">
+      <div className="rounded-[2rem] bg-peach p-5 md:p-7">
+        <div className="flex items-center gap-3">
+          <LogoMark size={44} />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">Nova · Sales teammate</p>
+            <p className="text-sm text-slate">Working your pipeline today</p>
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {[
-              { l: "New leads", v: "248", d: "+18%" },
-              { l: "Called back", v: "91%", d: "+6%" },
-              { l: "Deals closed", v: "17", d: "+3" },
-            ].map((k) => (
-              <div key={k.l} className="rounded-lg border border-line bg-white p-2.5">
-                <p className="text-[10px] text-slate-500">{k.l}</p>
-                <p className="text-lg font-semibold tabular-nums">{k.v}</p>
-                <p className="text-[10px] font-semibold text-brand">{k.d}</p>
+          <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate">Sample data</span>
+        </div>
+        <div className="mt-5 space-y-3">
+          {rows.map((r) => (
+            <div key={r.name} className="flex items-center gap-3 rounded-2xl bg-white p-3.5 shadow-sm">
+              <LogoMark size={26} face={r.face} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold">{r.name}</p>
+                <p className="truncate text-xs text-slate">{r.note}</p>
               </div>
-            ))}
-          </div>
-          <div className="mt-2 rounded-lg border border-line bg-white p-3">
-            <p className="text-[10px] font-medium text-slate-500">Lead inflow</p>
-            <div className="mt-2 flex h-20 items-end gap-1">
-              {bars.map((b, i) => (
-                <div key={i} className="flex-1 rounded-t bg-brand" style={{ height: `${(b / 14) * 100}%`, opacity: 0.55 + (i / bars.length) * 0.45 }} />
-              ))}
+              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${r.style}`}>{r.stage}</span>
             </div>
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <div className="rounded-lg border border-line bg-white p-3">
-              <p className="text-[10px] font-medium text-slate-500">Top sources</p>
-              {[
-                ["Property Finder", 82],
-                ["Bayut", 64],
-                ["Meta Ads", 41],
-              ].map(([s, w]) => (
-                <div key={s} className="mt-1.5">
-                  <p className="text-[10px]">{s}</p>
-                  <div className="h-1 rounded-full bg-canvas">
-                    <div className="h-1 rounded-full bg-brand" style={{ width: `${w}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="grid place-items-center rounded-lg border border-line bg-white p-3">
-              <div className="relative h-16 w-16">
-                <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-                  <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-canvas)" strokeWidth="4" />
-                  <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-brand)" strokeWidth="4" strokeLinecap="round" strokeDasharray="81 94" />
-                </svg>
-                <span className="absolute inset-0 grid place-items-center text-xs font-semibold">86%</span>
-              </div>
-              <p className="mt-1 text-[10px] text-slate-500">within 15 min</p>
-            </div>
+          ))}
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-ink p-4 text-white">
+            <p className="text-sm font-semibold">Next move: send Omar the JVC payment plan</p>
+            <span className="shrink-0 rounded-full bg-coral px-4 py-1.5 text-sm font-bold text-ink">Open lead</span>
           </div>
         </div>
-      </div>
-      {/* Floating notifications */}
-      <div className="absolute -left-4 top-[44%] hidden w-56 rounded-xl border border-line bg-white p-3 text-ink shadow-xl sm:block lg:-left-10">
-        <p className="flex items-center gap-2 text-xs font-semibold">
-          <span className="h-2 w-2 rounded-full bg-coral" /> New lead from Bayut
-        </p>
-        <p className="mt-0.5 text-[11px] text-slate-500">2-bed, Dubai Marina · call within 15 min</p>
-      </div>
-      <div className="absolute -bottom-5 -right-2 hidden w-52 rounded-xl border border-line bg-white p-3 text-ink shadow-xl sm:block">
-        <p className="flex items-center gap-2 text-xs font-semibold">
-          <Icon name="pin" className="h-3.5 w-3.5 text-brand" /> Site visit booked
-        </p>
-        <p className="mt-0.5 text-[11px] text-slate-500">Villa, Dubai Hills · tomorrow 11:00</p>
       </div>
     </div>
   );

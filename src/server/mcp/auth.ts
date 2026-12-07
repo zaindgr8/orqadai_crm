@@ -26,8 +26,8 @@ export function extractToken(header: string | null | undefined) {
 /** Why a token was refused, in words an AI client or developer can act on. */
 export function tokenProblem(header: string | null | undefined) {
   if (!header?.trim()) return "No token was sent. Send it as the header 'Authorization: Bearer pm_pat_…'.";
-  if (!extractToken(header)) return "The header doesn't contain a PropMate token. It should be 'Authorization: Bearer pm_pat_…' with the whole token and nothing else.";
-  return "This token isn't recognised: it may be mistyped, cut short or turned off. Create a new one in PropMate → Settings → Connect outside AI apps.";
+  if (!extractToken(header)) return "The header doesn't contain a Orqad AI CRM token. It should be 'Authorization: Bearer pm_pat_…' with the whole token and nothing else.";
+  return "This token isn't recognised: it may be mistyped, cut short or turned off. Create a new one in Orqad AI CRM → Settings → Connect outside AI apps.";
 }
 
 /** Resolve "Authorization: Bearer pm_pat_…" to a signed-in user, or null. */

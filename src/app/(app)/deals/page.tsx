@@ -92,7 +92,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
         <div className="card grid place-items-center gap-3 p-12 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-mint-soft text-brand-dark"><Icon name="trophy" className="h-6 w-6" /></span>
           <p className="font-display text-lg font-bold">{tab === "all" ? "Record your first deal" : "Nothing here"}</p>
-          <p className="max-w-sm text-sm text-slate-500">When a client books, record the deal here. PropMate tracks the invoice, the payment and each person&apos;s share, and your dashboard shows real revenue.</p>
+          <p className="max-w-sm text-sm text-slate-500">When a client books, record the deal here. Orqad AI CRM tracks the invoice, the payment and each person&apos;s share, and your dashboard shows real revenue.</p>
           <Link href="/deals/new" className="btn-primary">Record a deal</Link>
         </div>
       ) : (
