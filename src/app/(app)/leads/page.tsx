@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { leadScope } from "@/server/leads/access";
+import { poolCount } from "@/server/leads/rotation";
 import { formatBudget, formatPhone, SOURCE_GROUPS,
   SOURCE_LABELS, STATUS_LABELS, timeAgo } from "@/lib/labels";
 import { Initials, PageHeader, ScoreBadge, StatusBadge } from "@/components/ui";
@@ -57,12 +58,14 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       : Promise.resolve([]),
   ]);
 
+  const pooled = await poolCount(db, session.org.id);
+
   return (
     <>
       <PageHeader
         title="Leads"
         subtitle={`${rows.length} ${rows.length === 1 ? "lead" : "leads"}${rows.length === 200 ? " (showing latest 200)" : ""}`}
-        actions={<div className="flex gap-2"><Link href="/leads/import" className="btn-secondary">Import</Link><Link href="/leads/new" className="btn-primary">Add lead</Link></div>}
+        actions={<div className="flex gap-2"><Link href="/leads/pool" className="btn-secondary">Lead pool{pooled > 0 && <span className="pill ml-1 bg-coral text-ink">{pooled}</span>}</Link><Link href="/leads/import" className="btn-secondary">Import</Link><Link href="/leads/new" className="btn-primary">Add lead</Link></div>}
       />
 
       <form className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" role="search">

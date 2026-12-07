@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { NotificationBell } from "@/components/notification-bell";
@@ -11,6 +12,7 @@ import { Initials } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { logoutAction } from "./actions";
 import { AssistantLauncher } from "@/components/assistant/launcher";
+import { runRotation } from "@/server/leads/rotation";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
@@ -32,6 +34,9 @@ const DUBAI = 4 * 3_600_000;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, org } = await requireUser();
+  // Lead rotation runs while anyone in the company is using the app (at most once a
+  // minute, after the page is sent). /api/cron/rotation covers quiet hours.
+  after(() => runRotation(db, org.id).catch((e) => console.error("rotation", e)));
   const today = new Date(nowMs() + DUBAI).toISOString().slice(0, 10);
   const [attendance] = await db
     .select({ checkInAt: schema.attendance.checkInAt, checkOutAt: schema.attendance.checkOutAt })

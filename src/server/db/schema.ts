@@ -69,6 +69,13 @@ export const orgStatusEnum = pgEnum("org_status", ["pending", "active", "suspend
 
 export const taskTypeEnum = pgEnum("task_type", ["call", "callback", "meeting", "site_visit", "follow_up", "other"]);
 
+/** What happens to a new lead nobody contacts in time. */
+export const rotationModeEnum = pgEnum("rotation_mode", ["circulate", "escalate", "pool"]);
+/** After the last agent in a circulation: send to the escalation person, the pool, or leave it. */
+export const rotationFallbackEnum = pgEnum("rotation_fallback", ["escalate", "pool", "stay"]);
+/** Old leads with no activity: remind the agent, or move to the pool. */
+export const staleActionEnum = pgEnum("stale_action", ["remind", "pool"]);
+
 export const lostReasonEnum = pgEnum("lost_reason", [
   "not_interested",
   "dropped",
@@ -175,6 +182,14 @@ export const leads = pgTable(
     /** Why a lead was lost (set when status becomes "lost"). */
     lostReason: lostReasonEnum("lost_reason"),
     assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
+    /** When the current agent got the lead (the rotation clock starts here). */
+    assignedAt: timestamp("assigned_at", { withTimezone: true }),
+    /** How many times rotation has moved this lead. */
+    rotationCount: integer("rotation_count").notNull().default(0),
+    /** Rotation has finished with this lead (escalated, pooled, claimed or left). */
+    rotationDone: boolean("rotation_done").notNull().default(false),
+    /** In the shared lead pool since (unassigned, any agent can take it). */
+    pooledAt: timestamp("pooled_at", { withTimezone: true }),
     firstResponseAt: timestamp("first_response_at", { withTimezone: true }),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
     ...timestamps,
@@ -184,8 +199,34 @@ export const leads = pgTable(
     index("leads_org_status_idx").on(t.orgId, t.status),
     index("leads_org_assignee_idx").on(t.orgId, t.assignedToId),
     index("leads_org_phone_idx").on(t.orgId, t.phone),
+    index("leads_org_pool_idx").on(t.orgId, t.pooledAt),
   ],
 );
+
+/** Lead rotation rules, one row per company. */
+export const leadRotation = pgTable("lead_rotation", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  /** Minutes an agent has to make first contact with a new lead. */
+  minutes: integer("minutes").notNull().default(15),
+  mode: rotationModeEnum("mode").notNull().default("circulate"),
+  /** Circulate: how many agents in turn before the fallback. */
+  maxHops: integer("max_hops").notNull().default(3),
+  fallback: rotationFallbackEnum("fallback").notNull().default("pool"),
+  /** Who gets escalated leads; null = the first active manager, else the owner. */
+  escalateToId: uuid("escalate_to_id").references(() => users.id, { onDelete: "set null" }),
+  /** Only count time inside working hours (Dubai time). */
+  workHoursOnly: boolean("work_hours_only").notNull().default(true),
+  workStart: integer("work_start").notNull().default(9),
+  workEnd: integer("work_end").notNull().default(21),
+  /** Re-engage open leads with no activity for this many days (null = off). */
+  staleDays: integer("stale_days"),
+  staleAction: staleActionEnum("stale_action").notNull().default("remind"),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const activities = pgTable(
   "activities",
@@ -738,3 +779,4 @@ export type ListingStatus = (typeof listingStatusEnum.enumValues)[number];
 export type Project = typeof projects.$inferSelect;
 export type ProjectStatus = (typeof projectStatusEnum.enumValues)[number];
 export type UnitStatus = (typeof unitStatusEnum.enumValues)[number];
+export type LeadRotation = typeof leadRotation.$inferSelect;

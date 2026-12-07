@@ -191,6 +191,9 @@ export async function ingestLead(
         externalRef: input.externalRef ?? null,
         score: scoreLead(normalized),
         assignedToId,
+        assignedAt: assignedToId ? new Date() : null,
+        // Imported leads are history, not fresh enquiries: rotation leaves them alone.
+        rotationDone: !!bulk,
         firstResponseAt: status !== "new" ? at : null,
         ...(input.createdAt ? { createdAt: at, lastActivityAt: at } : {}),
       })

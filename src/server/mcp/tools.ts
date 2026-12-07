@@ -575,7 +575,7 @@ const tools: Tool[] = [
       const agent = await findMember(s, a.agent);
       if (agent.id === lead.assignedToId) return { ok: true, note: `${lead.name} is already with ${agent.name}.` };
       await db.transaction(async (tx) => {
-        await tx.update(schema.leads).set({ assignedToId: agent.id, updatedAt: new Date() }).where(eq(schema.leads.id, lead.id));
+        await tx.update(schema.leads).set({ assignedToId: agent.id, assignedAt: new Date(), pooledAt: null, updatedAt: new Date() }).where(eq(schema.leads.id, lead.id));
         await tx.insert(schema.activities).values({ orgId: s.org.id, leadId: lead.id, userId: s.user.id, type: "assignment", meta: { fromUserId: lead.assignedToId, toUserId: agent.id, auto: false, via: "assistant" } });
         if (agent.id !== s.user.id) {
           await tx.insert(schema.notifications).values({ orgId: s.org.id, userId: agent.id, type: "assigned", leadId: lead.id, title: `${s.user.name} assigned you ${lead.name}`, body: lead.area ? `Looking in ${lead.area}` : null });

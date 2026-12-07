@@ -3,7 +3,7 @@ import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
-import { formatMoney, nowMs, ORG_STATUS_LABELS } from "@/lib/labels";
+import { formatMoney, formatPhone, nowMs, ORG_STATUS_LABELS, timeAgo } from "@/lib/labels";
 import { approveOrgAction, suspendOrgAction } from "./actions";
 import { resolveSupportRequestAction } from "@/app/(app)/support-actions";
 import { setPortalKeyStatusAction } from "@/app/(app)/integrations/portal-key-actions";
@@ -26,6 +26,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       users: sql<number>`(select count(*) from ${schema.users} u where u.org_id = organizations.id and u.is_active)`.mapWith(Number),
       leads: sql<number>`(select count(*) from ${schema.leads} l where l.org_id = organizations.id)`.mapWith(Number),
       owner: sql<string | null>`(select u.email from ${schema.users} u where u.org_id = organizations.id and u.role = 'owner' order by u.created_at limit 1)`,
+      ownerName: sql<string | null>`(select u.name from ${schema.users} u where u.org_id = organizations.id and u.role = 'owner' order by u.created_at limit 1)`,
+      ownerPhone: sql<string | null>`(select u.phone from ${schema.users} u where u.org_id = organizations.id and u.role = 'owner' order by u.created_at limit 1)`,
     })
     .from(O)
     .where(filter === "all" ? undefined : eq(O.status, filter as schema.OrgStatus))
@@ -165,14 +167,22 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rows.map(({ org, users, leads, owner }) => {
+            {rows.map(({ org, users, leads, owner, ownerName, ownerPhone }) => {
               const expired = org.accessUntil && org.accessUntil.getTime() < now;
               const soon = org.accessUntil && !expired && org.accessUntil.getTime() - now < 30 * DAY;
               return (
                 <tr key={org.id} className="hover:bg-canvas/60">
                   <td className="px-4 py-3">
                     <Link href={`/admin/${org.id}`} className="font-medium hover:text-brand">{org.name}</Link>
-                    <p className="text-xs text-slate-500">{owner ?? "No owner"}</p>
+                    <p className="text-xs text-slate-500">{ownerName ? `${ownerName} · ` : ""}{owner ?? "No owner"}</p>
+                    {ownerPhone && (
+                      <p className="text-xs">
+                        <a href={`tel:+${ownerPhone}`} className="text-brand hover:underline">{formatPhone(ownerPhone)}</a>
+                        {" · "}
+                        <a href={`https://wa.me/${ownerPhone}`} target="_blank" rel="noreferrer" className="text-brand hover:underline">WhatsApp</a>
+                      </p>
+                    )}
+                    {org.status === "pending" && <p className="text-xs text-coral-dark">Signed up {timeAgo(org.createdAt)}</p>}
                   </td>
                   <td className="px-4 py-3">
                     <StatusPill status={org.status} />

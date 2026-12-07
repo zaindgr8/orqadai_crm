@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
-import { formatMoney, timeAgo } from "@/lib/labels";
+import { formatMoney, formatPhone, timeAgo } from "@/lib/labels";
 import { Initials } from "@/components/ui";
 import { approveOrgAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
 import { AddUserForm, PlanForm, ResetPasswordForm } from "../forms";
@@ -105,7 +105,17 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
                     {m.name} <span className="text-xs font-normal capitalize text-slate-500">· {m.role}</span>
                     {m.isPlatformAdmin && <span className="ml-1 rounded bg-coral-soft px-1 text-[10px] text-coral-dark">Devmate admin</span>}
                   </p>
-                  <p className="truncate text-xs text-slate-500">{m.email}</p>
+                  <p className="truncate text-xs text-slate-500">
+                    {m.email}
+                    {m.phone && (
+                      <>
+                        {" · "}
+                        <a href={`tel:+${m.phone}`} className="text-brand hover:underline">{formatPhone(m.phone)}</a>
+                        {" · "}
+                        <a href={`https://wa.me/${m.phone}`} target="_blank" rel="noreferrer" className="text-brand hover:underline">WhatsApp</a>
+                      </>
+                    )}
+                  </p>
                   <details className="text-xs">
                     <summary className="cursor-pointer text-brand hover:underline">Change password</summary>
                     <ResetPasswordForm orgId={org.id} userId={m.id} />

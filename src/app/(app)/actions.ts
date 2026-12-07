@@ -164,7 +164,7 @@ export async function reassignLeadAction(leadId: string, formData: FormData) {
   await db.transaction(async (tx) => {
     await tx
       .update(schema.leads)
-      .set({ assignedToId: agent.id, updatedAt: new Date() })
+      .set({ assignedToId: agent.id, assignedAt: new Date(), pooledAt: null, updatedAt: new Date() })
       .where(eq(schema.leads.id, lead.id));
     await tx.insert(schema.activities).values({
       orgId: session.org.id,

@@ -103,6 +103,11 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
       case "duplicate":
         return `Repeat enquiry from ${SOURCE_LABELS[(m.source as schema.LeadSource) ?? "other"]}`;
       case "assignment":
+        if (m.claimed) return `${nameOf(m.toUserId)} took the lead from the lead pool`;
+        if (m.rotation === "stale") return `Moved to the lead pool: no activity for ${m.days} days`;
+        if (m.rotation === "pool") return `Moved to the lead pool: ${nameOf(m.fromUserId)} didn't make contact within ${m.minutes} minutes`;
+        if (m.rotation === "escalate") return `Escalated to ${nameOf(m.toUserId)}: ${nameOf(m.fromUserId)} didn't make contact within ${m.minutes} minutes`;
+        if (m.rotation === "circulate") return `Passed to ${nameOf(m.toUserId)}: ${nameOf(m.fromUserId)} didn't make contact within ${m.minutes} minutes`;
         return `${m.auto ? "Auto-assigned" : "Reassigned"} to ${nameOf(m.toUserId)}`;
       case "status_change":
         if (m.from === m.to && m.lostReason) return `Lost reason: ${LOST_REASON_LABELS[m.lostReason as schema.LostReason]}`;

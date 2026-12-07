@@ -21,8 +21,8 @@ export function SignupForm() {
           <input id="email" name="email" type="email" required autoComplete="email" className="input" />
         </div>
         <div>
-          <label className="label" htmlFor="phone">Mobile</label>
-          <input id="phone" name="phone" autoComplete="tel" placeholder="050 123 4567" className="input" />
+          <label className="label" htmlFor="phone">Mobile / WhatsApp</label>
+          <input id="phone" name="phone" type="tel" required autoComplete="tel" placeholder="050 123 4567" className="input" />
         </div>
       </div>
       <div>
@@ -32,8 +32,9 @@ export function SignupForm() {
       </div>
       {state?.error && <p className="text-sm text-coral-dark">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn-primary w-full">
-        {pending ? "Creating workspace…" : "Create workspace"}
+        {pending ? "Sending request…" : "Request access"}
       </button>
+      <p className="text-center text-xs text-slate-500">We review every new workspace and call you on this number to confirm your plan, usually within one working day.</p>
     </form>
   );
 }

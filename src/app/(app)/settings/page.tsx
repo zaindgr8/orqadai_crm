@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { and, asc, count, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/server/db";
@@ -8,6 +9,7 @@ import { toggleRoutingAction } from "../actions";
 import { TeamForm } from "./team-form";
 import { AiAssistant } from "./ai-assistant";
 import { AiKeyForm } from "./ai-key-form";
+import { RotationForm, type RotationValues } from "./rotation-form";
 import { ROUTES } from "@/server/api/rest";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -46,6 +48,21 @@ export default async function SettingsPage() {
     .from(schema.aiSettings)
     .where(eq(schema.aiSettings.orgId, session.org.id))
     .limit(1);
+
+  const [rot] = await db.select().from(schema.leadRotation).where(eq(schema.leadRotation.orgId, session.org.id)).limit(1);
+  const rotation: RotationValues = {
+    enabled: rot?.enabled ?? false,
+    minutes: rot?.minutes ?? 15,
+    mode: rot?.mode ?? "circulate",
+    maxHops: rot?.maxHops ?? 3,
+    fallback: rot?.fallback ?? "pool",
+    escalateToId: rot?.escalateToId ?? null,
+    workHoursOnly: rot?.workHoursOnly ?? true,
+    workStart: rot?.workStart ?? 9,
+    workEnd: rot?.workEnd ?? 21,
+    staleDays: rot?.staleDays ?? null,
+    staleAction: rot?.staleAction ?? "remind",
+  };
 
   const example = `curl -X POST ${origin}/api/v1/leads \\
   -H "Authorization: Bearer ${manager ? session.org.apiKey : "<your key or token>"}" \\
@@ -140,6 +157,20 @@ export default async function SettingsPage() {
           </details>
         </section>
       </div>
+
+      <section id="rotation" className="card mt-6 scroll-mt-6 p-5">
+        <p className="eyebrow">New</p>
+        <h2 className="font-semibold">Lead rotation</h2>
+        <p className="mb-4 max-w-2xl text-xs text-slate-500">
+          Fast replies win deals. If the agent who gets a new lead doesn&apos;t call, WhatsApp or email in time, Orqad AI CRM passes it on automatically, and tells both of them.
+          Leads in the <Link href="/leads/pool" className="text-brand hover:underline">lead pool</Link> go to whoever takes them first.
+        </p>
+        <RotationForm
+          current={rotation}
+          canEdit={manager}
+          people={team.filter((m) => m.isActive).map((m) => ({ id: m.id, name: m.name, role: m.role }))}
+        />
+      </section>
 
       <section id="ai-assistant" className="card mt-6 scroll-mt-6 p-5">
         <p className="eyebrow">New</p>
