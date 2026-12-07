@@ -153,7 +153,7 @@ export default function PrivacyPage() {
       <footer className="border-t border-line bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 md:px-6">
           <Logo />
-          <p>Orqad AI CRM is part of the Orqad AI family · Devmate Solutions, Dubai, UAE</p>
+          <p>Powered by AI</p>
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:text-ink">
               Privacy Policy

@@ -48,21 +48,27 @@ export function AppIcon({ size = 36 }: { size?: number }) {
 }
 
 /**
- * Full logo: face + "orqad" + AI / CRM pills.
- * `light` is for dark (Ink) grounds. `product={false}` shows the parent Orqad AI logo (violet face, AI pill only).
+ * Full logo: face + "orqad" + AI pill, with "AI Powered CRM" underneath.
+ * `light` is for dark (Ink) grounds. `descriptor={false}` drops the line below (small spaces).
+ * `product={false}` shows the parent Orqad AI logo (violet face, no descriptor).
  */
-export function Logo({ light = false, size = 28, product = true }: { light?: boolean; size?: number; product?: boolean }) {
+export function Logo({ light = false, size = 28, product = true, descriptor = true }: { light?: boolean; size?: number; product?: boolean; descriptor?: boolean }) {
+  const sub = product && descriptor;
   return (
-    <span className="flex items-center gap-2" aria-label={product ? "Orqad AI CRM" : "Orqad AI"}>
+    <span className="flex items-center gap-2" aria-label={product ? "Orqad AI, AI Powered CRM" : "Orqad AI"}>
       <LogoMark size={size} face={product ? BRAND.coral : BRAND.violet} />
-      <span className="flex items-start gap-1">
-        <span className={`font-display font-extrabold leading-none tracking-[-0.04em] ${light ? "text-white" : "text-ink"}`} style={{ fontSize: size * 0.82 }}>
-          orqad
+      <span className="flex flex-col">
+        <span className="flex items-start gap-1">
+          <span className={`font-display font-extrabold leading-none tracking-[-0.04em] ${light ? "text-white" : "text-ink"}`} style={{ fontSize: size * 0.82 }}>
+            orqad
+          </span>
+          <span className="pill bg-violet text-white" style={{ fontSize: Math.max(8, size * 0.32), marginTop: -size * 0.06 }}>AI</span>
         </span>
-        <span className="flex gap-0.5" style={{ fontSize: Math.max(8, size * 0.32), marginTop: -size * 0.06 }}>
-          <span className="pill bg-violet text-white">AI</span>
-          {product && <span className="pill bg-coral text-ink">CRM</span>}
-        </span>
+        {sub && (
+          <span className={`mt-1 font-extrabold uppercase leading-none tracking-[0.16em] ${light ? "text-coral" : "text-coral-dark"}`} style={{ fontSize: Math.max(8, size * 0.28) }}>
+            AI Powered CRM
+          </span>
+        )}
       </span>
     </span>
   );

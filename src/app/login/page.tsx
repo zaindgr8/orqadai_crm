@@ -15,20 +15,22 @@ export default async function LoginPage() {
       <section className="checker hidden flex-col justify-between bg-ink p-12 text-white lg:flex">
         <Link href="/" aria-label="Orqad AI CRM home"><Logo light /></Link>
         <div className="max-w-md">
-          <h1 className="text-5xl font-bold leading-tight">
-            Every lead. Every listing. <span className="text-mint">Checkmate.</span>
+          <h1 className="text-5xl font-extrabold leading-[1.05] tracking-[-0.03em]">
+            Where Business Meets Intelligence<span className="text-coral">.</span>
           </h1>
-          <p className="mt-4 text-white/70">
+          <p className="mt-4 text-sm font-extrabold uppercase tracking-[0.18em] text-coral">AI Powered CRM</p>
+          <p className="mt-3 text-white/70">
             Every lead in one place, every follow-up on time. Bayut, Property Finder, Dubizzle, Meta and WhatsApp, in one CRM.
           </p>
         </div>
-        <p className="text-xs text-white/40">Orqad AI CRM · part of the Orqad AI family</p>
+        <p className="text-xs text-white/40">Powered by AI</p>
       </section>
       <section className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden">
             <Link href="/" aria-label="Orqad AI CRM home"><Logo /></Link>
           </div>
+          <p className="mb-6 text-sm font-semibold text-slate lg:hidden">Where Business Meets Intelligence · <span className="text-coral-dark">AI Powered CRM</span></p>
           <h2 className="text-2xl font-bold">Sign in</h2>
           <p className="mt-1 text-sm text-slate-500">Welcome back to your workspace.</p>
           <LoginForm />

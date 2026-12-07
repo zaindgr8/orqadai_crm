@@ -208,20 +208,23 @@ export function OffplanMap({
   // Layout of tiles and pins for the current view.
   const v = view;
   const tz = v ? Math.max(0, Math.min(MAX_Z, Math.round(v.z))) : 0;
-  const scale = v ? 2 ** (v.z - tz) : 1; // tile stretch for fractional zoom
-  const ts = TILE * scale;
-  const tiles: { k: string; src: string; left: number; top: number }[] = [];
+  const tiles: { k: string; src: string; left: number; top: number; size: number }[] = [];
   const shown: { id: number; x: number; y: number; members: typeof pts }[] = [];
   if (v && size.w) {
-    const n = 2 ** tz;
-    const cx = v.x * n * scale, cy = v.y * n * scale; // centre in screen-scaled pixels
-    const left = cx - size.w / 2, top = cy - size.h / 2;
-    for (let tx = Math.floor(left / ts); tx <= Math.floor((left + size.w) / ts); tx++)
-      for (let ty = Math.floor(top / ts); ty <= Math.floor((top + size.h) / ts); ty++)
-        if (ty >= 0 && ty < n) {
-          const wx = ((tx % n) + n) % n;
-          tiles.push({ k: `${tz}/${tx}/${ty}`, src: `https://tile.openstreetmap.org/${tz}/${wx}/${ty}.png`, left: tx * ts - left, top: ty * ts - top });
-        }
+    // Two layers: a coarser one underneath (few tiles, loads fast) so there are never
+    // grey gaps while the sharp layer for the current zoom is still downloading.
+    for (const z of tz > MIN_Z ? [tz - 1, tz] : [tz]) {
+      const n = 2 ** z;
+      const ts = TILE * 2 ** (v.z - z); // on-screen tile size at this layer
+      const cx = v.x * n * (ts / TILE), cy = v.y * n * (ts / TILE);
+      const left = cx - size.w / 2, top = cy - size.h / 2;
+      for (let tx = Math.floor(left / ts); tx <= Math.floor((left + size.w) / ts); tx++)
+        for (let ty = Math.floor(top / ts); ty <= Math.floor((top + size.h) / ts); ty++)
+          if (ty >= 0 && ty < n) {
+            const wx = ((tx % n) + n) % n;
+            tiles.push({ k: `${z}/${tx}/${ty}`, src: `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png`, left: tx * ts - left, top: ty * ts - top, size: ts });
+          }
+    }
 
     // Cluster pins that would overlap on screen (grid of 44px cells).
     const s = 2 ** v.z;
@@ -263,7 +266,7 @@ export function OffplanMap({
             alt=""
             draggable={false}
             className="pointer-events-none absolute max-w-none select-none"
-            style={{ left: t.left, top: t.top, width: ts + 0.5, height: ts + 0.5 }}
+            style={{ left: t.left, top: t.top, width: t.size + 0.5, height: t.size + 0.5 }}
           />
         ))}
 

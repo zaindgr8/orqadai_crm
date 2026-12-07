@@ -397,11 +397,8 @@ export default async function LandingPage() {
 
       <footer className="border-t border-line bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-slate md:px-6">
-          <div>
-            <Logo />
-            <p className="mt-2 text-xs"><span className="font-extrabold uppercase tracking-[0.18em] text-coral-dark">AI-powered CRM</span> <span className="text-violet">•</span> Where Business Meets Intelligence.</p>
-          </div>
-          <p>Orqad AI CRM is part of the <span className="font-semibold text-violet">Orqad AI</span> family · Dubai, UAE</p>
+          <Logo />
+          <p>Powered by AI</p>
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:text-ink">Privacy Policy</Link>
             <Link href="/login" className="hover:text-ink">Sign in</Link>
