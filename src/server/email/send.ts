@@ -18,7 +18,8 @@ export async function sendEmail(msg: { to: string | string[]; subject: string; h
         subject: msg.subject,
         html: msg.html,
         text: msg.text,
-        ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
+        // Replies reach Devmate management unless the email says otherwise (admin alerts reply to the applicant).
+        reply_to: msg.replyTo || process.env.RESEND_REPLY_TO || "management@devmatesolutions.com",
       }),
     });
     if (!r.ok) {
