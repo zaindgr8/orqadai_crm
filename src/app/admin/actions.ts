@@ -4,7 +4,10 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
+import { after } from "next/server";
+import { appUrl, sendEmail } from "@/server/email/send";
+import { workspaceApprovedEmail } from "@/server/email/templates";
 import { z } from "zod";
 import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
@@ -36,10 +39,24 @@ export async function approveOrgAction(orgId: string) {
   await requirePlatformAdmin();
   const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId)).limit(1);
   if (!org) return;
+  const accessUntil = org.accessUntil ?? oneYearFromNow();
   await db
     .update(schema.organizations)
-    .set({ status: "active", approvedAt: org.approvedAt ?? new Date(), accessUntil: org.accessUntil ?? oneYearFromNow() })
+    .set({ status: "active", approvedAt: org.approvedAt ?? new Date(), accessUntil })
     .where(eq(schema.organizations.id, orgId));
+  // First approval only: tell the owner they're live.
+  if (org.status === "pending") {
+    const [owner] = await db
+      .select({ name: schema.users.name, email: schema.users.email })
+      .from(schema.users)
+      .where(and(eq(schema.users.orgId, orgId), eq(schema.users.role, "owner"), eq(schema.users.isActive, true)))
+      .orderBy(asc(schema.users.createdAt))
+      .limit(1);
+    if (owner) {
+      const url = await appUrl();
+      after(() => sendEmail({ to: owner.email, ...workspaceApprovedEmail({ ...owner, company: org.name, seats: org.seats, accessUntil, url }) }));
+    }
+  }
   revalidatePath("/admin");
   revalidatePath(`/admin/${orgId}`);
 }

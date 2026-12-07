@@ -2,6 +2,9 @@
 
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { appUrl, sendEmail } from "@/server/email/send";
+import { adminNewSignupEmail, signupReceivedEmail } from "@/server/email/templates";
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -43,6 +46,7 @@ export async function signupAction(_: { error?: string } | undefined, formData: 
   if (taken) return { error: "An account with this email already exists. Sign in instead." };
 
   const passwordHash = await bcrypt.hash(password, 12);
+  let adminEmails: string[] = [];
   const { user, org } = await db.transaction(async (tx) => {
     const [org] = await tx
       .insert(schema.organizations)
@@ -66,9 +70,10 @@ export async function signupAction(_: { error?: string } | undefined, formData: 
       .returning();
     // Let Devmate admins know a company is waiting (shown in their notifications bell).
     const admins = await tx
-      .select({ id: schema.users.id, orgId: schema.users.orgId })
+      .select({ id: schema.users.id, orgId: schema.users.orgId, email: schema.users.email })
       .from(schema.users)
       .where(and(eq(schema.users.isPlatformAdmin, true), eq(schema.users.isActive, true)));
+    adminEmails = admins.map((a) => a.email);
     if (admins.length)
       await tx.insert(schema.notifications).values(
         admins.map((a) => ({
@@ -83,6 +88,12 @@ export async function signupAction(_: { error?: string } | undefined, formData: 
   });
 
   await createSession(user.id, org.id);
+  const url = await appUrl();
+  after(async () => {
+    await sendEmail({ to: email, ...signupReceivedEmail({ name, company, phone, url }) });
+    if (adminEmails.length)
+      await sendEmail({ to: adminEmails, replyTo: email, ...adminNewSignupEmail({ name, company, email, phone, orgId: org.id, url }) });
+  });
   // New companies wait for Devmate to approve them (payment is arranged directly).
   redirect("/pending");
 }
