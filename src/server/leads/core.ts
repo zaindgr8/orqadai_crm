@@ -8,7 +8,8 @@ import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
 import { SOURCE_LABELS } from "../../lib/labels.ts";
-import type { LeadSource, Purpose } from "../db/schema.ts";
+import { normalizePhone } from "../../lib/phone.ts";
+import type { LeadSource, LeadStatus, Purpose } from "../db/schema.ts";
 
 export type DB = PostgresJsDatabase<typeof schema>;
 
@@ -26,6 +27,9 @@ export interface LeadInput {
   message?: string | null;
   externalRef?: string | null;
   assignedToId?: string | null;
+  /** Imports only: the stage the lead had in the old system, and when it came in. */
+  status?: LeadStatus;
+  createdAt?: Date | null;
 }
 
 export interface IngestResult {
@@ -34,20 +38,19 @@ export interface IngestResult {
   assignedToId: string | null;
 }
 
-/**
- * Normalise a phone number to digits including country code.
- * Defaults to UAE (971) for local formats such as 050 123 4567.
- */
-export function normalizePhone(raw: string | null | undefined, defaultCountry = "971"): string | null {
-  if (!raw) return null;
-  let digits = raw.replace(/[^\d+]/g, "");
-  if (digits.startsWith("+")) digits = digits.slice(1);
-  else if (digits.startsWith("00")) digits = digits.slice(2);
-  else if (digits.startsWith("0")) digits = defaultCountry + digits.slice(1);
-  else if (digits.length === 9 && digits.startsWith("5")) digits = defaultCountry + digits;
-  digits = digits.replace(/\D/g, "");
-  return digits.length >= 8 ? digits : null;
+/** Bulk import: no per-lead alerts, an optional follow-up task, and a tag tying rows to the import. */
+export interface BulkOptions {
+  importId: string;
+  fileName: string;
+  /** Leave leads without an assignee instead of round-robin. */
+  unassigned: boolean;
+  /** Add a "call" task, due tomorrow, to each new open lead. */
+  createTask: boolean;
+  /** Existing open lead with the same phone/email: leave it alone instead of logging a repeat enquiry. */
+  skipExisting: boolean;
 }
+
+export { normalizePhone };
 
 const SOURCE_WEIGHT: Record<LeadSource, number> = {
   referral: 30,
@@ -113,6 +116,7 @@ export async function ingestLead(
   orgId: string,
   input: LeadInput,
   actorUserId: string | null = null,
+  bulk: BulkOptions | null = null,
 ): Promise<IngestResult> {
   const phone = normalizePhone(input.phone);
   const email = input.email?.trim().toLowerCase() || null;
@@ -135,19 +139,20 @@ export async function ingestLead(
         .limit(1);
 
       if (existing) {
+        if (bulk?.skipExisting) return { leadId: existing.id, duplicate: true, assignedToId: existing.assignedToId };
         await tx.insert(schema.activities).values({
           orgId,
           leadId: existing.id,
           userId: actorUserId,
           type: "duplicate",
           body: input.message ?? null,
-          meta: { source: input.source ?? "other", externalRef: input.externalRef ?? null },
+          meta: { source: input.source ?? "other", externalRef: input.externalRef ?? null, ...(bulk ? { import: bulk.importId, file: bulk.fileName } : {}) },
         });
         await tx
           .update(schema.leads)
           .set({ lastActivityAt: new Date(), updatedAt: new Date() })
           .where(eq(schema.leads.id, existing.id));
-        if (existing.assignedToId) {
+        if (existing.assignedToId && !bulk) {
           await tx.insert(schema.notifications).values({
             orgId,
             userId: existing.assignedToId,
@@ -162,7 +167,10 @@ export async function ingestLead(
     }
 
     // 2. Assign (explicit assignee wins, otherwise round-robin).
-    const assignedToId = input.assignedToId ?? (await pickNextAgent(tx as unknown as DB, orgId));
+    const assignedToId = input.assignedToId ?? (bulk?.unassigned ? null : await pickNextAgent(tx as unknown as DB, orgId));
+    const status = input.status ?? "new";
+    const open = status !== "won" && status !== "lost";
+    const at = input.createdAt ?? new Date();
 
     const [lead] = await tx
       .insert(schema.leads)
@@ -172,6 +180,7 @@ export async function ingestLead(
         phone,
         email,
         source: input.source ?? "other",
+        status,
         purpose: input.purpose ?? "buy",
         propertyType: input.propertyType ?? null,
         area: input.area ?? null,
@@ -182,6 +191,8 @@ export async function ingestLead(
         externalRef: input.externalRef ?? null,
         score: scoreLead(normalized),
         assignedToId,
+        firstResponseAt: status !== "new" ? at : null,
+        ...(input.createdAt ? { createdAt: at, lastActivityAt: at } : {}),
       })
       .returning({ id: schema.leads.id });
 
@@ -191,7 +202,8 @@ export async function ingestLead(
       userId: actorUserId,
       type: "created",
       body: input.message ?? null,
-      meta: { source: input.source ?? "other" },
+      meta: { source: input.source ?? "other", ...(bulk ? { import: bulk.importId, file: bulk.fileName } : {}) },
+      ...(input.createdAt ? { createdAt: at } : {}),
     });
 
     if (assignedToId) {
@@ -206,6 +218,24 @@ export async function ingestLead(
         type: "assignment",
         meta: { toUserId: assignedToId, auto: !input.assignedToId },
       });
+      if (bulk) {
+        // One summary notification per agent is sent when the whole import finishes.
+        if (bulk.createTask && open) {
+          const due = new Date();
+          due.setDate(due.getDate() + 1);
+          due.setHours(10, 0, 0, 0);
+          await tx.insert(schema.tasks).values({
+            orgId,
+            leadId: lead.id,
+            assignedToId,
+            title: `Call ${input.name.trim()} · imported lead`,
+            type: "call",
+            dueAt: due,
+            priority: "medium",
+          });
+        }
+        return { leadId: lead.id, duplicate: false, assignedToId };
+      }
       // Speed-to-lead: every new lead gets a "call within 15 minutes" task.
       await tx.insert(schema.tasks).values({
         orgId,

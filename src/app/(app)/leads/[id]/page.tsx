@@ -98,6 +98,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
     const m = (a.meta ?? {}) as Record<string, string | boolean | null>;
     switch (a.type) {
       case "created":
+        if (m.import) return `Imported from ${m.file ?? "a spreadsheet"} (${SOURCE_LABELS[(m.source as schema.LeadSource) ?? "other"]} lead)`;
         return `Lead created from ${SOURCE_LABELS[(m.source as schema.LeadSource) ?? "other"]}`;
       case "duplicate":
         return `Repeat enquiry from ${SOURCE_LABELS[(m.source as schema.LeadSource) ?? "other"]}`;

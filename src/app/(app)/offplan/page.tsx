@@ -4,7 +4,8 @@ import { canManage, requireUser } from "@/server/auth";
 import { areaName, bedsLabel, getReellyKey, handoverLabel, handoverYear, ReellyError, reellyCatalogue, regionName, type ReellyProject } from "@/server/reelly";
 import { PageHeader } from "@/components/ui";
 import { Icon } from "@/components/icons";
-import { OffplanMap, type MapPin } from "./offplan-map";
+import type { MapPin } from "./offplan-map";
+import { OffplanExplorer } from "./offplan-explorer";
 
 export const metadata: Metadata = { title: "Off-plan" };
 
@@ -119,6 +120,8 @@ export default async function OffplanPage({ searchParams }: PageProps<"/offplan"
       lng: p.location?.longitude ?? NaN,
       band: v == null ? null : v < t1 ? 0 : v < t2 ? 1 : 2,
       label: p.min_price ? `from ${money(p.min_price, currency)}` : undefined,
+      sub: `${areaName(p)}${p.developer ? ` · by ${p.developer}` : ""}`,
+      image: p.cover_image?.url ?? null,
     };
   });
 
@@ -166,20 +169,17 @@ export default async function OffplanPage({ searchParams }: PageProps<"/offplan"
       {rows.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">No projects match. Try fewer filters.</div>
       ) : (
-        <div className={showMap ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" : ""}>
-          {showMap && (
-            <div className="xl:sticky xl:top-6 xl:order-2 xl:self-start">
-              <OffplanMap pins={pins} />
-            </div>
-          )}
-          <div className={`grid gap-4 sm:grid-cols-2 ${showMap ? "" : "xl:grid-cols-3"}`}>
+        showMap ? (
+          <OffplanExplorer pins={pins} cards={rows.slice(0, 2000).map((p) => ({ id: p.id, node: <ProjectCard p={p} currency={currency} unit={unit} /> }))} />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {rows.slice(0, 120).map((p) => (
               <ProjectCard key={p.id} p={p} currency={currency} unit={unit} />
             ))}
           </div>
-        </div>
+        )
       )}
-      {rows.length > 120 && <p className="mt-4 text-center text-xs text-slate-500">Showing 120 of {rows.length}. Narrow the filters to see the rest.</p>}
+      {!showMap && rows.length > 120 && <p className="mt-4 text-center text-xs text-slate-500">Showing 120 of {rows.length}. Narrow the filters to see the rest.</p>}
     </>
   );
 }

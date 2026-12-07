@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
@@ -19,7 +20,11 @@ export default async function NewLeadPage() {
 
   return (
     <>
-      <PageHeader title="Add lead" subtitle="If the phone or email already belongs to an open lead, the enquiry is added to that lead instead." />
+      <PageHeader
+        title="Add lead"
+        subtitle="If the phone or email already belongs to an open lead, the enquiry is added to that lead instead."
+        actions={<Link href="/leads/import" className="btn-secondary">Import from a spreadsheet</Link>}
+      />
       <NewLeadForm agents={agents} currency={session.org.currency} />
     </>
   );

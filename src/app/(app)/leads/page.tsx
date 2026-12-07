@@ -62,7 +62,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       <PageHeader
         title="Leads"
         subtitle={`${rows.length} ${rows.length === 1 ? "lead" : "leads"}${rows.length === 200 ? " (showing latest 200)" : ""}`}
-        actions={<Link href="/leads/new" className="btn-primary">Add lead</Link>}
+        actions={<div className="flex gap-2"><Link href="/leads/import" className="btn-secondary">Import</Link><Link href="/leads/new" className="btn-primary">Add lead</Link></div>}
       />
 
       <form className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" role="search">
