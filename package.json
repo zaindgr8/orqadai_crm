@@ -10,7 +10,9 @@
     "db:seed": "node --env-file=.env.local --experimental-strip-types src/server/db/seed.ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs migrate",
-    "db:generate": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs generate"
+    "db:generate": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs generate",
+    "test": "vitest run",
+    "ext:build": "node scripts/build-extension.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.0.0",
@@ -38,6 +40,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

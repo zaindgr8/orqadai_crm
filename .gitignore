@@ -48,3 +48,6 @@ next-env.d.ts
 # SIXTY / Orqad AI Engage is its own repository
 /SIXTY- Portal/
 /email-previews/
+
+# Chrome extension builds (npm run ext:build)
+/dist/
