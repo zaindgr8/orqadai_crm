@@ -1,4 +1,5 @@
 import "server-only";
+import { forgetLinks } from "../auth/link-cache";
 import { q, sb } from "../supabase";
 import { MODULES, type ModuleKey } from "../auth/modules";
 import { decrypt, encrypt } from "./crypto";
@@ -158,6 +159,7 @@ export async function updateWorkspace(id: string, patch: WorkspacePatch): Promis
     body.secrets = Object.keys(next).length ? encrypt(next) : null;
   }
   const rows = await sb<Row[]>(`workspaces?id=eq.${q(id)}`, { method: "PATCH", body, prefer: "return=representation" });
+  forgetLinks();
   forgetWorkspace(id);
   return toWorkspace(rows[0]);
 }

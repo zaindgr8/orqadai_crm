@@ -62,15 +62,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // minute, after the page is sent). /api/cron/rotation covers quiet hours.
   after(() => runRotation(db, org.id).catch((e) => console.error("rotation", e)));
   const today = new Date(nowMs() + DUBAI).toISOString().slice(0, 10);
-  const [attendance] = await db
-    .select({ checkInAt: schema.attendance.checkInAt, checkOutAt: schema.attendance.checkOutAt })
-    .from(schema.attendance)
-    .where(and(eq(schema.attendance.userId, user.id), eq(schema.attendance.workDate, today)))
-    .limit(1);
-
   // Engage (WhatsApp, Instagram, AI calls) shares this sign-in; its data lives in its own Supabase project.
   const hasEngage = orgHasProduct(org, "engage") || user.isPlatformAdmin;
-  const engage = hasEngage ? await engageAccess().catch((e) => ({ error: e instanceof Error && !/not configured/i.test(e.message) ? e.message : "Engage isn't connected on this server yet." })) : null;
+  // Both lookups at once: the database and Engage are each a network round trip away.
+  const [[attendance], engage] = await Promise.all([
+    db
+      .select({ checkInAt: schema.attendance.checkInAt, checkOutAt: schema.attendance.checkOutAt })
+      .from(schema.attendance)
+      .where(and(eq(schema.attendance.userId, user.id), eq(schema.attendance.workDate, today)))
+      .limit(1),
+    hasEngage
+      ? engageAccess().catch((e) => ({ error: e instanceof Error && !/not configured/i.test(e.message) ? e.message : "Engage isn't connected on this server yet." }))
+      : null,
+  ]);
   const products = [
     ...orgProducts(org).map((k) => ({ key: k, label: PRODUCTS[k].label, home: PRODUCTS[k].home })),
     ...(user.isPlatformAdmin && !orgHasProduct(org, "engage") ? [{ key: "engage", label: "Engage", home: "/engage" }] : []),

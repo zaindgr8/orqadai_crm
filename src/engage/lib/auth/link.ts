@@ -4,6 +4,7 @@ import { q, sb } from "../supabase";
 import { MODULES, type Role, type SessionUser } from "./modules";
 import { hashPassword, sessionUserFor } from "./users";
 import { createWorkspace, getWorkspace, updateWorkspace } from "../tenant/workspaces";
+import { links } from "./link-cache";
 
 /**
  * Engage runs inside Orqad AI CRM and uses its sign-in. Each CRM company has one Engage workspace
@@ -55,7 +56,19 @@ class NotLinkedYet extends Error {}
 
 export type LinkResult = { user: SessionUser } | { error: string };
 
+// Every page asks for this; reuse an answer for a short while instead of asking Engage's database again.
+const LINK_TTL = 30_000;
+
 export async function linkCrmUser(id: CrmIdentity, adminWorkspace?: string): Promise<LinkResult> {
+  const key = [id.org.id, id.user.email.trim().toLowerCase(), id.user.role, id.user.isPlatformAdmin, adminWorkspace ?? ""].join("|");
+  const hit = links.get(key);
+  if (hit && Date.now() - hit.at < LINK_TTL) return hit.result as LinkResult;
+  const result = await link(id, adminWorkspace);
+  if ("user" in result) links.set(key, { at: Date.now(), result });
+  return result;
+}
+
+async function link(id: CrmIdentity, adminWorkspace?: string): Promise<LinkResult> {
   const email = id.user.email.trim().toLowerCase();
   const found = (await sb<UserRow[]>(`app_users?email=eq.${q(email)}&select=username,display_name,role,modules,active,platform_admin,workspace_id&limit=1`))[0];
   let wsId: string;

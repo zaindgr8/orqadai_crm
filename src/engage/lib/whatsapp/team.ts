@@ -1,4 +1,5 @@
 import "server-only";
+import { forgetLinks } from "../auth/link-cache";
 import { q, sb } from "../supabase";
 import type { Agent, Note } from "./types";
 import { emit } from "./store";
@@ -47,6 +48,7 @@ export async function updateAgent(username: string, patch: { available?: boolean
   if (patch.password) body.password_hash = hashPassword(patch.password);
   body.updated_at = new Date().toISOString();
   await sb(`app_users?${w}&username=eq.${q(username)}`, { method: "PATCH", body });
+  forgetLinks();
   // A deactivated agent shouldn't keep chats nobody else can see.
   if (patch.active === false) await sb(`conversations?${w}&assignee=eq.${q(username)}`, { method: "PATCH", body: { assignee: null, assigned_at: null } });
   emit(ws, "team");

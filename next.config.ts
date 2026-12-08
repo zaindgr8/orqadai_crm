@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
     // Engage listing uploads (Form A PDFs, photos, voice notes); each route checks its own limit.
     proxyClientMaxBodySize: "30mb",
+    // Pages already visited open instantly from the browser's router cache for 30 s
+    // (saving a form still refreshes them).
+    staleTimes: { dynamic: 30 },
   },
   // Engage reads prompt templates, portal mappings and the Chrome extension from disk at runtime.
   outputFileTracingIncludes: {
