@@ -11,8 +11,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs migrate",
     "db:generate": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs generate",
-    "test": "vitest run",
-    "ext:build": "node scripts/build-extension.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@google/genai": "^3.0.0",

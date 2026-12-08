@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bot, Building2, CreditCard, FilePlus2, History, Home as HomeIcon, PlugZap, Puzzle, Kanban, LayoutDashboard, LayoutGrid, ListChecks, Megaphone, MessageCircle, PhoneCall,
+  BarChart3, Bot, Building2, CreditCard, FilePlus2, History, Home as HomeIcon, PlugZap, Kanban, LayoutDashboard, LayoutGrid, ListChecks, Megaphone, MessageCircle, PhoneCall,
   PhoneOutgoing, Rocket, Settings2, ShieldCheck, UserCog, Users, type LucideIcon,
 } from 'lucide-react';
 import type { ModuleKey, SessionUser } from '@/engage/lib/auth/modules';
@@ -49,7 +49,6 @@ export function proptechSection(user: SessionUser): NavSection {
     { href: '/proptech/new', label: 'New Listing', icon: FilePlus2, hint: 'Upload Form A and photos, the AI does the rest' },
     { href: '/proptech/compliance', label: 'Compliance', icon: ShieldCheck, hint: 'Form A, Trakheesi permits and expiry alerts' },
   ];
-  items.push({ href: '/proptech/extension', label: 'Chrome extension', icon: Puzzle, hint: 'Post to portals from your own Chrome' });
   if (user.role === 'owner' || user.role === 'admin' || user.platformAdmin) items.push({ href: '/proptech/settings', label: 'Portal Settings', icon: PlugZap, hint: 'Property Finder, Bayut and agent numbers' });
   return { title: 'PropTech', icon: Building2, items, collapsible: true };
 }

@@ -49,5 +49,3 @@ next-env.d.ts
 /SIXTY- Portal/
 /email-previews/
 
-# Chrome extension builds (npm run ext:build)
-/dist/

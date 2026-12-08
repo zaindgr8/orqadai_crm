@@ -5,10 +5,10 @@ import { jwtVerify } from "jose";
  * Engage's API (WhatsApp, Instagram, voice calls, listings) needs a signed-in Orqad AI session.
  * The routes check the person and their company themselves; this turns away requests with no
  * valid session before they reach them, as Engage's own proxy did.
- * Public on purpose: webhooks (each verifies its sender), the Chrome extension (its own pairing
- * token), portal XML feeds (token in the URL) and crons (CRON_SECRET).
+ * Public on purpose: webhooks (each verifies its sender), portal XML feeds (token in the URL)
+ * and crons (CRON_SECRET).
  */
-const PUBLIC = ["/api/webhooks/", "/api/ext/", "/api/proptech/cron", "/api/billing/reconcile"];
+const PUBLIC = ["/api/webhooks/", "/api/proptech/cron", "/api/billing/reconcile"];
 
 async function signedIn(req: NextRequest) {
   const token = req.cookies.get("pm_session")?.value;

@@ -12,10 +12,9 @@ const nextConfig: NextConfig = {
     // (saving a form still refreshes them).
     staleTimes: { dynamic: 30 },
   },
-  // Engage reads prompt templates, portal mappings and the Chrome extension from disk at runtime.
+  // Engage reads prompt templates and portal mappings from disk at runtime.
   outputFileTracingIncludes: {
-    "/api/proptech/**": ["./prompts/proptech/**", "./mappings/**", "./extension/**"],
-    "/api/ext/**": ["./mappings/**"],
+    "/api/proptech/**": ["./prompts/proptech/**", "./mappings/**"],
   },
   turbopack: {
     rules: {
