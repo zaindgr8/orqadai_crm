@@ -49,3 +49,6 @@ next-env.d.ts
 /SIXTY- Portal/
 /email-previews/
 
+
+# SellBird is its own repository (reference for Orqad AI Email; AGPL, not copied in)
+/SellBird/

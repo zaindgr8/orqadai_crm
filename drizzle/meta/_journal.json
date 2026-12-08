@@ -92,6 +92,13 @@
       "when": 1796731268882,
       "tag": "0012_products",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796736022442,
+      "tag": "0013_email",
+      "breakpoints": true
     }
   ]
 }

@@ -13,7 +13,7 @@ import { logoutAction } from "./actions";
 import { AssistantLauncher } from "@/components/assistant/launcher";
 import { runRotation } from "@/server/leads/rotation";
 import { ProductNav, type CrmSection } from "@/components/product-nav";
-import { orgHasProduct, orgProducts, PRODUCTS } from "@/server/products";
+import { LIVE_PRODUCTS, orgHasProduct, orgProducts, PRODUCTS } from "@/server/products";
 import { engageAccess } from "@/engage/lib/auth/current";
 
 // The sidebar, grouped by what agents do: the day's work, selling, stock,
@@ -54,6 +54,24 @@ const NAV_SECTIONS = [
   },
 ] as const;
 
+// Orqad AI Email's menu.
+const EMAIL_NAV = [
+  {
+    title: "Email",
+    items: [
+      { href: "/email", label: "Campaigns", icon: "inbox" },
+      { href: "/email/review", label: "Waiting for you", icon: "check" },
+    ],
+  },
+  {
+    title: "Set up",
+    items: [
+      { href: "/email/mailboxes", label: "Mailboxes", icon: "zap" },
+      { href: "/email/do-not-contact", label: "Do not contact", icon: "shield" },
+    ],
+  },
+] as const;
+
 const DUBAI = 4 * 3_600_000;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -75,18 +93,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ? engageAccess().catch((e) => ({ error: e instanceof Error && !/not configured/i.test(e.message) ? e.message : "Engage isn't connected on this server yet." }))
       : null,
   ]);
-  const products = [
-    ...orgProducts(org).map((k) => ({ key: k, label: PRODUCTS[k].label, home: PRODUCTS[k].home })),
-    ...(user.isPlatformAdmin && !orgHasProduct(org, "engage") ? [{ key: "engage", label: "Engage", home: "/engage" }] : []),
-    { key: "email", label: PRODUCTS.email.label, home: "", soon: true },
-  ];
+  // The company's products in the switcher; platform admins can look at every product, switched on or not.
+  const products = LIVE_PRODUCTS.filter((k) => orgHasProduct(org, k) || user.isPlatformAdmin).map((k) => ({ key: k, label: PRODUCTS[k].label, home: PRODUCTS[k].home }));
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="relative z-30 flex shrink-0 flex-col bg-ink md:sticky md:top-0 md:h-screen md:w-60">
         <div className="flex items-center justify-between gap-3 px-4 py-4 md:block">
           <div className="flex items-center justify-between gap-2">
-            <Link href={orgHasProduct(org, "crm") ? "/dashboard" : "/engage"} aria-label="Orqad AI home">
+            <Link href={PRODUCTS[orgProducts(org)[0] ?? "crm"].home} aria-label="Orqad AI home">
               <Logo light size={30} />
             </Link>
             <NotificationBell />
@@ -103,6 +118,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           crm={orgHasProduct(org, "crm") || user.isPlatformAdmin ? (NAV_SECTIONS as unknown as CrmSection[]) : null}
           engage={engage && "user" in engage ? engage.user : null}
           engageError={engage && "error" in engage ? engage.error : null}
+          email={orgHasProduct(org, "email") || user.isPlatformAdmin ? (EMAIL_NAV as unknown as CrmSection[]) : null}
           isPlatformAdmin={user.isPlatformAdmin}
         />
         <div className="hidden border-t border-white/10 p-4 md:block">

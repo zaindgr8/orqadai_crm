@@ -14,22 +14,24 @@ type Product = { key: string; label: string; home: string; soon?: boolean };
 /** Pages that belong to Engage; everything else in the app is CRM (or shared, like Settings). */
 const ENGAGE_PATHS = ["/engage", "/whatsapp", "/calls", "/proptech"];
 export const isEngagePath = (p: string) => ENGAGE_PATHS.some((r) => p === r || p.startsWith(`${r}/`));
+const isEmailPath = (p: string) => p === "/email" || p.startsWith("/email/");
 
 /**
  * The sidebar menu: a switcher between the products this company has (CRM, Engage, more later),
  * then the menu of the product you're in.
  */
 export function ProductNav({
-  products, crm, engage, engageError, isPlatformAdmin,
+  products, crm, engage, engageError, email, isPlatformAdmin,
 }: {
   products: Product[];
   crm: CrmSection[] | null;
+  email: CrmSection[] | null;
   engage: SessionUser | null;
   engageError: string | null;
   isPlatformAdmin: boolean;
 }) {
   const path = usePathname();
-  const current = isEngagePath(path) ? "engage" : "crm";
+  const current = isEngagePath(path) ? "engage" : isEmailPath(path) ? "email" : "crm";
   const live = products.filter((p) => !p.soon);
 
   return (
@@ -58,7 +60,7 @@ export function ProductNav({
         </div>
       )}
       <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:pb-0">
-        {current === "crm" && crm?.map((section) => (
+        {(current === "crm" ? crm : current === "email" ? email : null)?.map((section) => (
           <div key={section.title ?? "home"} className="flex gap-1 md:mb-3 md:flex-col">
             {section.title && <SectionTitle>{section.title}</SectionTitle>}
             {section.items.map((n) => (
@@ -95,6 +97,7 @@ export function ProductNav({
           <p className="px-3 py-2 text-xs text-white/60">{engageError ?? "Engage isn't available right now."}</p>
         )}
         {current === "crm" && !crm && <p className="px-3 py-2 text-xs text-white/60">CRM isn&apos;t switched on for your company.</p>}
+        {current === "email" && !email && <p className="px-3 py-2 text-xs text-white/60">Email isn&apos;t switched on for your company.</p>}
         {isPlatformAdmin && (
           <div className="flex gap-1 md:mb-3 md:flex-col">
             <SectionTitle>Admin</SectionTitle>

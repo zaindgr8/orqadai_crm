@@ -753,6 +753,143 @@ export const brochureViews = pgTable(
   (t) => [index("brochure_views_brochure_idx").on(t.brochureId, t.viewedAt)],
 );
 
+// ---------- Orqad AI Email (outreach campaigns) ----------
+
+export const emailMailboxStatusEnum = pgEnum("email_mailbox_status", ["active", "paused", "error"]);
+export const emailCampaignStatusEnum = pgEnum("email_campaign_status", ["draft", "active", "paused", "done"]);
+export const emailRecipientStatusEnum = pgEnum("email_recipient_status", ["active", "replied", "bounced", "unsubscribed", "finished", "stopped"]);
+export const emailOutboxStatusEnum = pgEnum("email_outbox_status", ["pending_review", "approved", "sending", "sent", "failed", "blocked", "cancelled"]);
+
+/** One email step of a campaign: sent `delayDays` after the step before it (the first goes when the campaign starts). */
+export type EmailStep = { subject: string; body: string; delayDays: number };
+
+/** A company's own sending mailbox (SMTP: Gmail/Google Workspace app password, Microsoft 365, Zoho…). */
+export const emailMailboxes = pgTable(
+  "email_mailboxes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    fromName: text("from_name").notNull(),
+    fromEmail: text("from_email").notNull(),
+    smtpHost: text("smtp_host").notNull(),
+    smtpPort: integer("smtp_port").notNull().default(587),
+    /** true = TLS from the start (port 465); false = STARTTLS (port 587). */
+    smtpSecure: boolean("smtp_secure").notNull().default(false),
+    smtpUser: text("smtp_user").notNull(),
+    /** AES-256-GCM: iv.tag.ciphertext, base64url. */
+    encryptedPassword: text("encrypted_password").notNull(),
+    /** Most emails this mailbox sends in one Dubai day (cold email is safest at 30-50). */
+    dailyLimit: integer("daily_limit").notNull().default(30),
+    /** Added under every email, above the unsubscribe line. */
+    signature: text("signature"),
+    status: emailMailboxStatusEnum("status").notNull().default("active"),
+    lastError: text("last_error"),
+    ...timestamps,
+  },
+  (t) => [index("email_mailboxes_org_idx").on(t.orgId)],
+);
+
+export const emailCampaigns = pgTable(
+  "email_campaigns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    mailboxId: uuid("mailbox_id").references(() => emailMailboxes.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    status: emailCampaignStatusEnum("status").notNull().default("draft"),
+    /** What the campaign offers and to whom: what the AI writes from. */
+    brief: text("brief"),
+    steps: jsonb("steps").$type<EmailStep[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Send window, Dubai time: emails go out from startHour to endHour. */
+    sendStartHour: integer("send_start_hour").notNull().default(9),
+    sendEndHour: integer("send_end_hour").notNull().default(18),
+    /** Monday to Friday only (the UAE weekend is Saturday and Sunday). */
+    weekdaysOnly: boolean("weekdays_only").notNull().default(true),
+    /** Send without waiting for approval. Off by default: every email waits for a person's OK. */
+    autopilot: boolean("autopilot").notNull().default(false),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    ...timestamps,
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("email_campaigns_org_idx").on(t.orgId, t.status)],
+);
+
+/** One person in a campaign, usually a CRM lead. */
+export const emailRecipients = pgTable(
+  "email_recipients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").notNull().references(() => emailCampaigns.id, { onDelete: "cascade" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    email: text("email").notNull(),
+    name: text("name").notNull().default(""),
+    /** Merge fields for this person (area, propertyType…), read when each email is written. */
+    fields: jsonb("fields").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+    status: emailRecipientStatusEnum("status").notNull().default("active"),
+    /** Index of the next step to write (0 = the first email). */
+    nextStep: integer("next_step").notNull().default(0),
+    /** When the next step is due; null while one waits in the outbox. */
+    nextAt: timestamp("next_at", { withTimezone: true }),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("email_recipients_campaign_email_idx").on(t.campaignId, t.email),
+    index("email_recipients_due_idx").on(t.status, t.nextAt),
+  ],
+);
+
+/** Every email written for a recipient: waits for approval, then for its send time. */
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").notNull().references(() => emailCampaigns.id, { onDelete: "cascade" }),
+    recipientId: uuid("recipient_id").notNull().references(() => emailRecipients.id, { onDelete: "cascade" }),
+    step: integer("step").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    status: emailOutboxStatusEnum("status").notNull().default("pending_review"),
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    mailboxId: uuid("mailbox_id").references(() => emailMailboxes.id, { onDelete: "set null" }),
+    messageId: text("message_id"),
+    /** Why it failed or was blocked by the pre-send check. */
+    error: text("error"),
+    approvedById: uuid("approved_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    index("email_outbox_due_idx").on(t.status, t.sendAt),
+    index("email_outbox_campaign_idx").on(t.campaignId),
+    index("email_outbox_mailbox_sent_idx").on(t.mailboxId, t.sentAt),
+  ],
+);
+
+/** Never email these: an address or a whole domain (unsubscribed, bounced, or added by hand). */
+export const emailSuppressions = pgTable(
+  "email_suppressions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    /** Lower-case address ("name@example.com") or bare domain ("example.com"). */
+    entry: text("entry").notNull(),
+    reason: text("reason").notNull().default("manual"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("email_suppressions_org_entry_idx").on(t.orgId, t.entry)],
+);
+
+export type EmailMailbox = typeof emailMailboxes.$inferSelect;
+export type EmailCampaign = typeof emailCampaigns.$inferSelect;
+export type EmailRecipient = typeof emailRecipients.$inferSelect;
+export type EmailOutbox = typeof emailOutbox.$inferSelect;
+
 export type Brochure = typeof brochures.$inferSelect;
 export type Deal = typeof deals.$inferSelect;
 export type DealStage = (typeof dealStageEnum.enumValues)[number];

@@ -5,7 +5,7 @@
 export const PRODUCTS = {
   crm: { label: "CRM", home: "/dashboard", description: "Leads, deals, listings, team and reports" },
   engage: { label: "Engage", home: "/engage", description: "WhatsApp and Instagram inbox, AI agent and AI voice calls" },
-  email: { label: "Email", home: "", description: "Coming soon", soon: true },
+  email: { label: "Email", home: "/email", description: "Email campaigns from your own mailbox, written with AI, sent only with your OK" },
 } as const;
 
 export type ProductKey = keyof typeof PRODUCTS;
