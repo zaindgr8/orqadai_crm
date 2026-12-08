@@ -41,7 +41,7 @@
     ".next-build/types/**/*.ts",
     ".next-build/dev/types/**/*.ts"
   ],
-  "exclude": [
+  "exclude": ["SIXTY- Portal", 
     "node_modules",
     "tools"
   ]

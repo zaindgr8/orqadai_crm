@@ -43,7 +43,7 @@ function headers(p: AiProvider, key: string): Record<string, string> {
   return { authorization: `Bearer ${key}`, "content-type": "application/json" };
 }
 
-async function call(p: AiProvider, key: string, path: string, body?: unknown, timeoutMs = 55_000) {
+export async function call(p: AiProvider, key: string, path: string, body?: unknown, timeoutMs = 55_000) {
   let res: Response;
   try {
     res = await fetch(`${base(p)}${path}`, {

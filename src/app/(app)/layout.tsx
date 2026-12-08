@@ -13,21 +13,51 @@ import { Icon } from "@/components/icons";
 import { logoutAction } from "./actions";
 import { AssistantLauncher } from "@/components/assistant/launcher";
 import { runRotation } from "@/server/leads/rotation";
+import { engageConfigured } from "@/server/engage";
 
-const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
-  { href: "/leads", label: "Leads", icon: "leads" },
-  { href: "/tasks", label: "Tasks", icon: "tasks" },
-  { href: "/calendar", label: "Calendar", icon: "calendar" },
-  { href: "/deals", label: "Deals", icon: "wallet" },
-  { href: "/listings", label: "Listings", icon: "building" },
-  { href: "/offplan", label: "Off-plan", icon: "globe" },
-  { href: "/projects", label: "Projects", icon: "layers" },
-  { href: "/reports", label: "Reports", icon: "chart" },
-  { href: "/team", label: "Team", icon: "target" },
-  { href: "/assistant", label: "AI assistant", icon: "sparkles" },
-  { href: "/integrations", label: "Integrations", icon: "zap" },
-  { href: "/settings", label: "Settings", icon: "settings" },
+// The sidebar, grouped by what agents do: the day's work, selling, stock,
+// results, and running the company.
+const NAV_SECTIONS = [
+  { title: null, items: [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }] },
+  {
+    title: "Sales",
+    items: [
+      { href: "/leads", label: "Leads", icon: "leads" },
+      { href: "/deals", label: "Deals", icon: "wallet" },
+      { href: "/tasks", label: "Tasks", icon: "tasks" },
+      { href: "/calendar", label: "Calendar", icon: "calendar" },
+    ],
+  },
+  {
+    title: "Properties",
+    items: [
+      { href: "/listings", label: "Listings", icon: "building" },
+      { href: "/offplan", label: "Off-plan", icon: "globe" },
+      { href: "/projects", label: "Projects", icon: "layers" },
+    ],
+  },
+  {
+    title: "Insights",
+    items: [
+      { href: "/reports", label: "Reports", icon: "chart" },
+      { href: "/assistant", label: "AI assistant", icon: "sparkles" },
+    ],
+  },
+  {
+    title: "Workspace",
+    items: [
+      { href: "/team", label: "Team", icon: "target" },
+      { href: "/integrations", label: "Integrations", icon: "zap" },
+      { href: "/settings", label: "Settings", icon: "settings" },
+    ],
+  },
+] as const;
+
+// Orqad AI Engage (its own app for now): each link signs the person in there via /engage/go.
+const ENGAGE_LINKS = [
+  { to: "/whatsapp", label: "WhatsApp", icon: "chat" },
+  { to: "/whatsapp?channel=instagram", label: "Instagram", icon: "inbox" },
+  { to: "/calls", label: "AI voice calls", icon: "phone" },
 ] as const;
 
 const DUBAI = 4 * 3_600_000;
@@ -54,19 +84,47 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
             <NotificationBell />
           </div>
-          <p className="mt-1 hidden truncate text-xs text-white/50 md:block">{org.name}</p>
           {/* The one action agents need most, always one tap away */}
           <Link href="/leads/new" className="btn h-9 rounded-full bg-coral px-3 text-ink hover:bg-[#ff6a47] md:mt-5 md:w-full">
             <Icon name="plus" /> <span>Add lead</span>
           </Link>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:pb-0">
-          {NAV.map((n) => (
-            <NavLink key={n.href} href={n.href}>
-              <Icon name={n.icon} className="h-4 w-4 shrink-0" />
-              {n.label}
-            </NavLink>
+          {NAV_SECTIONS.map((section) => (
+            <div key={section.title ?? "home"} className="flex gap-1 md:mb-3 md:flex-col">
+              {section.title && (
+                <p className="hidden px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/40 md:block">
+                  {section.title}
+                </p>
+              )}
+              {section.items.map((n) => (
+                <NavLink key={n.href} href={n.href}>
+                  <Icon name={n.icon} className="h-4 w-4 shrink-0" />
+                  {n.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
+          {engageConfigured() && (
+            <div className="flex gap-1 md:mb-3 md:flex-col">
+              <p className="hidden px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/40 md:block">
+                Engage
+              </p>
+              {ENGAGE_LINKS.map((n) => (
+                <a
+                  key={n.to}
+                  href={`/engage/go?to=${encodeURIComponent(n.to)}`}
+                  target="_blank"
+                  rel="noopener"
+                  title={`Open ${n.label} in Orqad AI Engage`}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/65 transition hover:bg-white/5 hover:text-white"
+                >
+                  <Icon name={n.icon} className="h-4 w-4 shrink-0" />
+                  {n.label}
+                </a>
+              ))}
+            </div>
+          )}
           {user.isPlatformAdmin && (
             <NavLink href="/admin">
               <Icon name="shield" className="h-4 w-4 shrink-0" />

@@ -168,9 +168,36 @@ export async function subscribeWaba(wabaId: string, token: string): Promise<void
   await graphPost(`/${wabaId}/subscribed_apps`, token, {});
 }
 
+/**
+ * The number's two-step verification PIN, which Meta requires to register it. Derived from
+ * SESSION_SECRET so the same number always gets the same PIN (re-registering keeps working)
+ * without storing another secret.
+ */
+export function whatsappPin(phoneNumberId: string) {
+  const h = createHmac("sha256", process.env.SESSION_SECRET ?? "").update(`wa-pin:${phoneNumberId}`).digest();
+  return String(100000 + (h.readUInt32BE(0) % 900000));
+}
+
 /** Register a phone number for Cloud API messaging. Already-registered numbers return an error, which callers may ignore. */
 export async function registerPhoneNumber(phoneNumberId: string, token: string): Promise<void> {
-  await graphPost(`/${phoneNumberId}/register`, token, { messaging_product: "whatsapp" });
+  await graphPost(`/${phoneNumberId}/register`, token, { messaging_product: "whatsapp", pin: whatsappPin(phoneNumberId) });
+}
+
+/**
+ * The WhatsApp account the person picked in the Embedded Signup pop-up, read from the token's
+ * granted scopes. More reliable than guessing from their businesses when they manage several.
+ */
+export async function wabaFromToken(token: string, appId: string, appSecret: string): Promise<string | null> {
+  const dbg = await graphGet<{ data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] } }>("/debug_token", null, {
+    input_token: token,
+    access_token: `${appId}|${appSecret}`,
+  }).catch(() => null);
+  const scopes = dbg?.data?.granular_scopes ?? [];
+  return (
+    scopes.find((x) => x.scope === "whatsapp_business_management")?.target_ids?.[0] ??
+    scopes.find((x) => x.scope === "whatsapp_business_messaging")?.target_ids?.[0] ??
+    null
+  );
 }
 
 /** Send a plain text WhatsApp message through the Cloud API. */

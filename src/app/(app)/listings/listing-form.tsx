@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 import { saveListingAction } from "../inventory-actions";
 import { LISTING_STATUS_LABELS } from "@/lib/labels";
 import type { Listing } from "@/server/db/schema";
+import { FormAButton } from "./form-a-button";
 
 const TYPES = ["Apartment", "Villa", "Townhouse", "Penthouse", "Studio", "Duplex", "Plot", "Office", "Retail", "Warehouse"];
 
@@ -20,8 +21,10 @@ export function ListingForm({
 }) {
   const [state, action, pending] = useActionState(saveListingAction.bind(null, listing?.id ?? null), undefined);
   const v = listing;
+  const formRef = useRef<HTMLFormElement>(null);
   return (
-    <form action={action} className="card space-y-5 p-6">
+    <form ref={formRef} action={action} className="card space-y-5 p-6">
+      <FormAButton formRef={formRef} />
       <div>
         <label className="label" htmlFor="title">Title</label>
         <input id="title" name="title" required defaultValue={v?.title ?? ""} placeholder="e.g. Marina view 2-bed, high floor" className="input" />

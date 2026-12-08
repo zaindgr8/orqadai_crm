@@ -44,3 +44,7 @@ next-env.d.ts
 
 # local tools (cloned research repos)
 /tools/
+
+# SIXTY / Orqad AI Engage is its own repository
+/SIXTY- Portal/
+/email-previews/

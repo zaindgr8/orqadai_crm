@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Orqad AI Engage, its own repository and lint setup:
+    "SIXTY- Portal/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

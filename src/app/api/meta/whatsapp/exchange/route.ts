@@ -14,7 +14,9 @@ import {
   MetaError,
   registerPhoneNumber,
   subscribeWaba,
+  wabaFromToken,
 } from "@/server/meta/graph";
+import { and, eq, ne } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +48,7 @@ export async function POST(req: Request) {
     let phoneNumberId = parsed.data.phoneNumberId ?? null;
     let displayNumber: string | null = null;
     let displayName: string | null = null;
+    if (!wabaId) wabaId = await wabaFromToken(token, appId, appSecret);
     if (!wabaId) {
       const businesses = await getUserBusinesses(token);
       const business = businesses[0];
@@ -69,6 +72,20 @@ export async function POST(req: Request) {
       displayNumber = number?.display_phone_number ?? null;
       displayName = number?.verified_name || displayName;
     }
+    // One number, one company: webhooks are routed by the number.
+    const [clash] = await db
+      .select({ id: schema.metaConnections.id })
+      .from(schema.metaConnections)
+      .where(
+        and(
+          eq(schema.metaConnections.kind, "whatsapp"),
+          eq(schema.metaConnections.externalId, phoneNumberId),
+          ne(schema.metaConnections.orgId, session.org.id),
+          eq(schema.metaConnections.status, "connected"),
+        ),
+      )
+      .limit(1);
+    if (clash) throw new MetaError("This WhatsApp number is already connected to another company. Disconnect it there first.");
     let subscribed = false;
     try {
       await subscribeWaba(wabaId, token);
