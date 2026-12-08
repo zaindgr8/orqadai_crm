@@ -65,6 +65,6 @@ export function navFor(user: SessionUser, features: string[] = []): NavSection[]
     manage.push({ href: '/engage/settings', label: 'Workspace settings', icon: Settings2, hint: 'Connections, people and invites' });
     manage.push({ href: '/engage/settings?tab=billing', label: 'Billing', icon: CreditCard, hint: 'Wallet, Retell spend and top-ups' });
   }
-  if (user.platformAdmin) manage.push({ href: '/engage/admin', label: 'Admin console', icon: ShieldCheck, hint: 'All client workspaces' });
+  // The Engage admin console sits in the sidebar's own Admin section (components/product-nav.tsx).
   return manage.length ? [...sections, { title: 'Workspace', icon: Settings2, items: manage }] : sections;
 }
