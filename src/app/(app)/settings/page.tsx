@@ -99,7 +99,7 @@ export default async function SettingsPage() {
         <p className="max-w-xs text-sm text-slate-500">Need more users or want to renew? Contact Devmate Solutions and we&apos;ll update your plan the same day.</p>
       </section>
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card min-w-0 p-5">
+        <section id="team" className="card min-w-0 scroll-mt-6 p-5">
           <h2 className="font-semibold">Team</h2>
           <p className="text-xs text-slate-500">Agents with lead routing on receive new leads by round-robin.</p>
           <ul className="mt-4 divide-y divide-line">

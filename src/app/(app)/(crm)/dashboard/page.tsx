@@ -45,8 +45,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   ] as const;
 
   const setupSteps = [
-    { done: d.setup.teamSize > 1, label: "Add your agents", body: "Invite your team and switch on lead routing.", href: "/settings" },
-    { done: d.setup.apiLead, label: "Connect a lead source", body: "Send website, portal or Meta leads to your API.", href: "/settings" },
+    { done: d.setup.teamSize > 1, label: "Add your agents", body: "Invite your team and switch on lead routing.", href: "/settings#team" },
+    { done: d.setup.apiLead, label: "Connect a lead source", body: "A website form, portals or Meta lead ads, no developer needed.", href: "/start#website-form" },
     { done: d.setup.anyLead, label: "Add your first lead", body: "Create a lead by hand to see the flow.", href: "/leads/new" },
     { done: d.setup.contactLogged, label: "Log a call or WhatsApp", body: "One tap on any lead. Your reports fill in by themselves.", href: "/leads" },
   ];
@@ -97,8 +97,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <p className="text-xs text-slate-500">{setupDone} of {setupSteps.length} done. Finish these to fill your dashboard.</p>
               </div>
             </div>
-            <div className="h-2 w-40 rounded-full bg-canvas">
-              <div className="h-2 rounded-full bg-brand" style={{ width: `${(setupDone / setupSteps.length) * 100}%` }} />
+            <div className="flex items-center gap-4">
+              <div className="h-2 w-40 rounded-full bg-canvas">
+                <div className="h-2 rounded-full bg-brand" style={{ width: `${(setupDone / setupSteps.length) * 100}%` }} />
+              </div>
+              <Link href="/start" className="text-sm font-medium text-brand hover:underline">See the full guide →</Link>
             </div>
           </div>
           <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -5,7 +5,7 @@ import { db, schema } from "@/server/db";
 import { NotificationBell } from "@/components/notification-bell";
 import { CheckIn } from "@/components/check-in";
 import { nowMs } from "@/lib/labels";
-import { requireUser } from "@/server/auth";
+import { canManage, requireUser } from "@/server/auth";
 import { Logo } from "@/components/logo";
 import { Initials } from "@/components/ui";
 import { Icon } from "@/components/icons";
@@ -120,6 +120,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           engageError={engage && "error" in engage ? engage.error : null}
           email={orgHasProduct(org, "email") || user.isPlatformAdmin ? (EMAIL_NAV as unknown as CrmSection[]) : null}
           isPlatformAdmin={user.isPlatformAdmin}
+          showStart={canManage(user.role) || user.isPlatformAdmin}
         />
         <div className="hidden border-t border-white/10 p-4 md:block">
           <div className="mb-3">

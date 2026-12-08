@@ -21,7 +21,7 @@ const isEmailPath = (p: string) => p === "/email" || p.startsWith("/email/");
  * then the menu of the product you're in.
  */
 export function ProductNav({
-  products, crm, engage, engageError, email, isPlatformAdmin,
+  products, crm, engage, engageError, email, isPlatformAdmin, showStart = false,
 }: {
   products: Product[];
   crm: CrmSection[] | null;
@@ -29,9 +29,12 @@ export function ProductNav({
   engage: SessionUser | null;
   engageError: string | null;
   isPlatformAdmin: boolean;
+  /** Owners and managers get the "Get started" guide at the top of every product's menu. */
+  showStart?: boolean;
 }) {
   const path = usePathname();
-  const current = isEngagePath(path) ? "engage" : isEmailPath(path) ? "email" : "crm";
+  // "Get started" belongs to every product: keep the menu of whichever product the company has.
+  const current = isEngagePath(path) ? "engage" : isEmailPath(path) ? "email" : path === "/start" && !crm ? (email ? "email" : "engage") : "crm";
   const live = products.filter((p) => !p.soon);
 
   return (
@@ -60,6 +63,14 @@ export function ProductNav({
         </div>
       )}
       <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:pb-0">
+        {showStart && (
+          <div className="flex gap-1 md:mb-3 md:flex-col">
+            <NavLink href="/start">
+              <Icon name="sparkles" className="h-4 w-4 shrink-0" />
+              Get started
+            </NavLink>
+          </div>
+        )}
         {(current === "crm" ? crm : current === "email" ? email : null)?.map((section) => (
           <div key={section.title ?? "home"} className="flex gap-1 md:mb-3 md:flex-col">
             {section.title && <SectionTitle>{section.title}</SectionTitle>}
