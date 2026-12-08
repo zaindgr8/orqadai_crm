@@ -19,7 +19,7 @@ import {
   type ReellyProjectDetail,
 } from "@/server/reelly";
 import { formatMoney } from "@/lib/labels";
-import { OffplanMap } from "@/app/(app)/offplan/offplan-map";
+import { OffplanMap } from "@/app/(app)/(crm)/offplan/offplan-map";
 import { PrintButton } from "./print-button";
 
 /**

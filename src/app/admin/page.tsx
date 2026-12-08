@@ -6,7 +6,7 @@ import { requirePlatformAdmin } from "@/server/auth";
 import { formatMoney, formatPhone, nowMs, ORG_STATUS_LABELS, timeAgo } from "@/lib/labels";
 import { approveOrgAction, suspendOrgAction } from "./actions";
 import { resolveSupportRequestAction } from "@/app/(app)/support-actions";
-import { setPortalKeyStatusAction } from "@/app/(app)/integrations/portal-key-actions";
+import { setPortalKeyStatusAction } from "@/app/(app)/(crm)/integrations/portal-key-actions";
 import { integrationName } from "@/lib/integrations";
 import { fmtDate, StatusPill } from "./ui";
 

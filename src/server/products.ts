@@ -1,0 +1,21 @@
+/**
+ * The Orqad AI ecosystem: one sign-in, separate products. The admin decides which products
+ * each company gets (organizations.products); people switch between them in the sidebar.
+ */
+export const PRODUCTS = {
+  crm: { label: "CRM", home: "/dashboard", description: "Leads, deals, listings, team and reports" },
+  engage: { label: "Engage", home: "/engage", description: "WhatsApp and Instagram inbox, AI agent and AI voice calls" },
+  email: { label: "Email", home: "", description: "Coming soon", soon: true },
+} as const;
+
+export type ProductKey = keyof typeof PRODUCTS;
+export const LIVE_PRODUCTS = (Object.keys(PRODUCTS) as ProductKey[]).filter((k) => !("soon" in PRODUCTS[k]));
+
+export function orgHasProduct(org: { products?: string[] | null }, p: ProductKey) {
+  return (org.products ?? ["crm"]).includes(p);
+}
+
+/** Products this company has, in display order. */
+export function orgProducts(org: { products?: string[] | null }): ProductKey[] {
+  return LIVE_PRODUCTS.filter((p) => orgHasProduct(org, p));
+}

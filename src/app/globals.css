@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "./engage.voice.css";
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /* Orqad AI CRM brand tokens (Orqad AI brand identity: "Coral leads. The family colours stay.")
    Token names are kept so every screen picks up the new palette. */
@@ -83,3 +86,163 @@ h3 {
 @utility pill {
   @apply inline-flex items-center rounded-full px-[0.45em] py-[0.08em] font-extrabold leading-none tracking-normal;
 }
+
+
+/* ---------- Orqad AI Engage (WhatsApp, Instagram, AI voice calls) ----------
+   Engage's screens are written against these tokens; the values are the same Orqad palette. */
+
+/* Orqad AI: Ink, Nova Coral and Squad Violet on Cream (same palette as Orqad AI CRM). */
+:root {
+  --bg: #fff8f3;
+  --panel: #ffffff;
+  --panel-2: #fff1ea;
+  --line: #efe4dd;
+  --ink: #1b1a2e;
+  --ink-2: #55546a;
+  --ink-3: #8a8899;
+  --brand: #b8431f;
+  --brand-2: #963515;
+  --brand-ink: #ffffff;
+  --brand-soft: #ffe6de;
+  --bubble-in: #ffffff;
+  --bubble-out: #ffe6de;
+  --bubble-ai: #eee9ff;
+  --chat-bg: #fbefe8;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --danger: #c2410c;
+  --danger-soft: #ffedd5;
+  --ai: #5b3df5;
+  --ai-soft: #eee9ff;
+  --ok: #059669;
+  --ok-soft: #d1fae5;
+  --info: #0284c7;
+  --info-soft: #e0f2fe;
+  --bad: #b91c1c;
+  --bad-soft: #fee2e2;
+  --grid: #f1e7e0;
+  --series-1: #ff7b5c;
+  --series-2: #5b3df5;
+  --neutral: #dcd3cc;
+  --side: #1b1a2e;
+  --side-2: #2a2940;
+  --side-ink: #b7b5c9;
+  --shadow: 0 1px 2px rgb(27 26 46 / .04), 0 4px 16px rgb(27 26 46 / .05);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #14131f;
+  --panel: #1b1a2e;
+  --panel-2: #232237;
+  --line: #2f2e45;
+  --ink: #fff8f3;
+  --ink-2: #c9c7d6;
+  --ink-3: #9290a6;
+  --brand: #ff7b5c;
+  --brand-2: #ff6a47;
+  --brand-ink: #1b1a2e;
+  --brand-soft: #3a2026;
+  --bubble-in: #232237;
+  --bubble-out: #3a2026;
+  --bubble-ai: #26205a;
+  --chat-bg: #17162a;
+  --warn: #fbbf24;
+  --warn-soft: #34270a;
+  --danger: #fb923c;
+  --danger-soft: #3b1d0c;
+  --ai: #a89bff;
+  --ai-soft: #26205a;
+  --ok: #34d399;
+  --ok-soft: #0c2e22;
+  --info: #38bdf8;
+  --info-soft: #0b2535;
+  --bad: #f87171;
+  --bad-soft: #2d1515;
+  --grid: #2a2940;
+  --series-1: #ff7b5c;
+  --series-2: #a89bff;
+  --neutral: #3a3950;
+  --side: #100f1c;
+  --side-2: #1f1e33;
+  --side-ink: #a3a1b8;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .3);
+  color-scheme: dark;
+}
+
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand-2: var(--brand-2);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-bubble-in: var(--bubble-in);
+  --color-bubble-out: var(--bubble-out);
+  --color-bubble-ai: var(--bubble-ai);
+  --color-chat: var(--chat-bg);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-side: var(--side);
+  --color-side-2: var(--side-2);
+  --color-side-ink: var(--side-ink);
+}
+
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+@layer components {
+
+.btn-ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn-ghost:hover { background: var(--panel-2); color: var(--ink); }
+
+
+.kbd {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px;
+  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+  font: 500 10.5px/1 var(--font-mono); color: var(--ink-3); background: var(--panel);
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--panel-2) 25%, color-mix(in oklab, var(--panel-2) 60%, var(--line)) 50%, var(--panel-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite linear;
+  border-radius: 8px;
+}
+}
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.anim-rise { animation: rise .18s ease-out both; }
+.anim-pop { animation: pop .14s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .anim-rise, .anim-pop, .skeleton { animation: none; } }
+
+.chat-wallpaper {
+  background-color: var(--chat-bg);
+  background-image: radial-gradient(color-mix(in oklab, var(--ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* The live pulse next to "AI live". */
+.pulse-dot { position: relative; }
+.pulse-dot::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 999px; background: currentColor; opacity: .35;
+  animation: pulse 1.8s ease-out infinite;
+}
+@keyframes pulse { from { transform: scale(.6); opacity: .5; } to { transform: scale(1.8); opacity: 0; } }
+
+
+

@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "products" text[] DEFAULT ARRAY['crm']::text[] NOT NULL;

@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // ---------- Enums ----------
 
@@ -128,6 +129,8 @@ export const organizations = pgTable("organizations", {
   annualPrice: integer("annual_price"),
   adminNote: text("admin_note"),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
+  /** Orqad AI products this company may use (see server/products.ts), switched on by the admin. */
+  products: text("products").array().notNull().default(sql`ARRAY['crm']::text[]`),
   ...timestamps,
 });
 

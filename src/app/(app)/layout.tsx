@@ -7,13 +7,14 @@ import { CheckIn } from "@/components/check-in";
 import { nowMs } from "@/lib/labels";
 import { requireUser } from "@/server/auth";
 import { Logo } from "@/components/logo";
-import { NavLink } from "@/components/nav-link";
 import { Initials } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { logoutAction } from "./actions";
 import { AssistantLauncher } from "@/components/assistant/launcher";
 import { runRotation } from "@/server/leads/rotation";
-import { engageConfigured } from "@/server/engage";
+import { ProductNav, type CrmSection } from "@/components/product-nav";
+import { orgHasProduct, orgProducts, PRODUCTS } from "@/server/products";
+import { engageAccess } from "@/engage/lib/auth/current";
 
 // The sidebar, grouped by what agents do: the day's work, selling, stock,
 // results, and running the company.
@@ -53,13 +54,6 @@ const NAV_SECTIONS = [
   },
 ] as const;
 
-// Orqad AI Engage (its own app for now): each link signs the person in there via /engage/go.
-const ENGAGE_LINKS = [
-  { to: "/whatsapp", label: "WhatsApp", icon: "chat" },
-  { to: "/whatsapp?channel=instagram", label: "Instagram", icon: "inbox" },
-  { to: "/calls", label: "AI voice calls", icon: "phone" },
-] as const;
-
 const DUBAI = 4 * 3_600_000;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -74,64 +68,39 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .where(and(eq(schema.attendance.userId, user.id), eq(schema.attendance.workDate, today)))
     .limit(1);
 
+  // Engage (WhatsApp, Instagram, AI calls) shares this sign-in; its data lives in its own Supabase project.
+  const hasEngage = orgHasProduct(org, "engage") || user.isPlatformAdmin;
+  const engage = hasEngage ? await engageAccess().catch((e) => ({ error: e instanceof Error && !/not configured/i.test(e.message) ? e.message : "Engage isn't connected on this server yet." })) : null;
+  const products = [
+    ...orgProducts(org).map((k) => ({ key: k, label: PRODUCTS[k].label, home: PRODUCTS[k].home })),
+    ...(user.isPlatformAdmin && !orgHasProduct(org, "engage") ? [{ key: "engage", label: "Engage", home: "/engage" }] : []),
+    { key: "email", label: PRODUCTS.email.label, home: "", soon: true },
+  ];
+
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="relative z-30 flex shrink-0 flex-col bg-ink md:sticky md:top-0 md:h-screen md:w-60">
         <div className="flex items-center justify-between gap-3 px-4 py-4 md:block">
           <div className="flex items-center justify-between gap-2">
-            <Link href="/dashboard" aria-label="Orqad AI CRM dashboard">
+            <Link href={orgHasProduct(org, "crm") ? "/dashboard" : "/engage"} aria-label="Orqad AI home">
               <Logo light size={30} />
             </Link>
             <NotificationBell />
           </div>
           {/* The one action agents need most, always one tap away */}
-          <Link href="/leads/new" className="btn h-9 rounded-full bg-coral px-3 text-ink hover:bg-[#ff6a47] md:mt-5 md:w-full">
-            <Icon name="plus" /> <span>Add lead</span>
-          </Link>
+          {orgHasProduct(org, "crm") && (
+            <Link href="/leads/new" className="btn h-9 rounded-full bg-coral px-3 text-ink hover:bg-[#ff6a47] md:mt-5 md:w-full">
+              <Icon name="plus" /> <span>Add lead</span>
+            </Link>
+          )}
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:pb-0">
-          {NAV_SECTIONS.map((section) => (
-            <div key={section.title ?? "home"} className="flex gap-1 md:mb-3 md:flex-col">
-              {section.title && (
-                <p className="hidden px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/40 md:block">
-                  {section.title}
-                </p>
-              )}
-              {section.items.map((n) => (
-                <NavLink key={n.href} href={n.href}>
-                  <Icon name={n.icon} className="h-4 w-4 shrink-0" />
-                  {n.label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
-          {engageConfigured() && (
-            <div className="flex gap-1 md:mb-3 md:flex-col">
-              <p className="hidden px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/40 md:block">
-                Engage
-              </p>
-              {ENGAGE_LINKS.map((n) => (
-                <a
-                  key={n.to}
-                  href={`/engage/go?to=${encodeURIComponent(n.to)}`}
-                  target="_blank"
-                  rel="noopener"
-                  title={`Open ${n.label} in Orqad AI Engage`}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/65 transition hover:bg-white/5 hover:text-white"
-                >
-                  <Icon name={n.icon} className="h-4 w-4 shrink-0" />
-                  {n.label}
-                </a>
-              ))}
-            </div>
-          )}
-          {user.isPlatformAdmin && (
-            <NavLink href="/admin">
-              <Icon name="shield" className="h-4 w-4 shrink-0" />
-              Admin
-            </NavLink>
-          )}
-        </nav>
+        <ProductNav
+          products={products}
+          crm={orgHasProduct(org, "crm") || user.isPlatformAdmin ? (NAV_SECTIONS as unknown as CrmSection[]) : null}
+          engage={engage && "user" in engage ? engage.user : null}
+          engageError={engage && "error" in engage ? engage.error : null}
+          isPlatformAdmin={user.isPlatformAdmin}
+        />
         <div className="hidden border-t border-white/10 p-4 md:block">
           <div className="mb-3">
             <CheckIn checkInAt={attendance?.checkInAt.toISOString() ?? null} checkOutAt={attendance?.checkOutAt?.toISOString() ?? null} />

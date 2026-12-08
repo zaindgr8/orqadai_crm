@@ -6,7 +6,8 @@ import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
 import { formatMoney, formatPhone, timeAgo } from "@/lib/labels";
 import { Initials } from "@/components/ui";
-import { approveOrgAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
+import { approveOrgAction, setOrgProductAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
+import { PRODUCTS, type ProductKey } from "@/server/products";
 import { AddUserForm, PlanForm, ResetPasswordForm } from "../forms";
 import { fmtDate, StatusPill } from "../ui";
 
@@ -86,6 +87,33 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <section className="card p-6 lg:col-span-5">
+          <h2 className="text-lg font-bold">Products</h2>
+          <p className="mt-1 text-sm text-slate">Which parts of Orqad AI this company can use. People switch between them at the top of the sidebar.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {(Object.keys(PRODUCTS) as ProductKey[]).map((k) => {
+              const p = PRODUCTS[k];
+              const soon = "soon" in p;
+              const on = org.products.includes(k);
+              return (
+                <div key={k} className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${on ? "border-coral/50 bg-peach/40" : "border-line"}`}>
+                  <div>
+                    <p className="font-semibold">{p.label}</p>
+                    <p className="text-sm text-slate">{p.description}</p>
+                  </div>
+                  {soon ? (
+                    <span className="pill shrink-0">Soon</span>
+                  ) : (
+                    <form action={setOrgProductAction.bind(null, org.id, k, !on)}>
+                      <button className={on ? "btn-secondary h-8 px-3 text-xs" : "btn-primary h-8 px-3 text-xs"}>{on ? "Switch off" : "Switch on"}</button>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
         <section className="card p-6 lg:col-span-2">
           <h2 className="mb-4 text-lg font-bold">Plan and access</h2>
           <PlanForm orgId={org.id} name={org.name} seats={org.seats} until={until} price={org.annualPrice} note={org.adminNote ?? ""} />
