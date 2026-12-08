@@ -15,16 +15,18 @@ type Product = { key: string; label: string; home: string; soon?: boolean };
 const ENGAGE_PATHS = ["/engage", "/whatsapp", "/calls", "/proptech"];
 export const isEngagePath = (p: string) => ENGAGE_PATHS.some((r) => p === r || p.startsWith(`${r}/`));
 const isEmailPath = (p: string) => p === "/email" || p.startsWith("/email/");
+const isSeoPath = (p: string) => p === "/seo" || p.startsWith("/seo/");
 
 /**
  * The sidebar menu: a switcher between the products this company has (CRM, Engage, more later),
  * then the menu of the product you're in.
  */
 export function ProductNav({
-  products, crm, engage, engageError, email, isPlatformAdmin, showStart = false,
+  products, crm, engage, engageError, email, seo = null, isPlatformAdmin, showStart = false,
 }: {
   products: Product[];
   crm: CrmSection[] | null;
+  seo?: CrmSection[] | null;
   email: CrmSection[] | null;
   engage: SessionUser | null;
   engageError: string | null;
@@ -34,7 +36,7 @@ export function ProductNav({
 }) {
   const path = usePathname();
   // "Get started" belongs to every product: keep the menu of whichever product the company has.
-  const current = isEngagePath(path) ? "engage" : isEmailPath(path) ? "email" : path === "/start" && !crm ? (email ? "email" : "engage") : "crm";
+  const current = isEngagePath(path) ? "engage" : isEmailPath(path) ? "email" : isSeoPath(path) ? "seo" : path === "/start" && !crm ? (email ? "email" : seo ? "seo" : "engage") : "crm";
   const live = products.filter((p) => !p.soon);
 
   return (
@@ -71,7 +73,7 @@ export function ProductNav({
             </NavLink>
           </div>
         )}
-        {(current === "crm" ? crm : current === "email" ? email : null)?.map((section) => (
+        {(current === "crm" ? crm : current === "email" ? email : current === "seo" ? seo : null)?.map((section) => (
           <div key={section.title ?? "home"} className="flex gap-1 md:mb-3 md:flex-col">
             {section.title && <SectionTitle>{section.title}</SectionTitle>}
             {section.items.map((n) => (

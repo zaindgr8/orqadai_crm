@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { AdminFormState } from "./actions";
-import { adminAddUserAction, createCompanyAction, resetPasswordAction, updateOrgPlanAction } from "./actions";
+import { adminAddUserAction, createCompanyAction, resetPasswordAction, setSeoLimitAction, updateOrgPlanAction } from "./actions";
 
 function Message({ state }: { state: AdminFormState }) {
   if (state?.error) return <p className="text-sm text-coral-dark">{state.error}</p>;
@@ -138,6 +138,21 @@ export function ResetPasswordForm({ orgId, userId }: { orgId: string; userId: st
         <button disabled={pending} className="btn-secondary h-8 shrink-0 px-3 text-xs">Set</button>
       </div>
       <Message state={state} />
+    </form>
+  );
+}
+
+export function SeoLimitForm({ orgId, limit }: { orgId: string; limit: number }) {
+  const [state, action, pending] = useActionState(setSeoLimitAction.bind(null, orgId), undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <label className="block">
+        <span className="label">Monthly limit (US$)</span>
+        <input name="limit" type="number" min={0} max={10000} defaultValue={limit} className="input h-9 w-28" />
+      </label>
+      <button disabled={pending} className="btn-secondary h-9 px-3 text-xs">{pending ? "Saving…" : "Save"}</button>
+      {state?.error && <p className="w-full text-xs text-coral-dark">{state.error}</p>}
+      {state?.ok && <p className="w-full text-xs text-brand-dark">{state.ok}</p>}
     </form>
   );
 }

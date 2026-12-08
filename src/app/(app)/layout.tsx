@@ -72,6 +72,18 @@ const EMAIL_NAV = [
   },
 ] as const;
 
+// Orqad AI SEO's menu (each project has its own tabs inside the page).
+const SEO_NAV = [
+  {
+    title: "SEO",
+    items: [
+      { href: "/seo", label: "Projects", icon: "globe" },
+      { href: "/seo/keywords", label: "Keyword research", icon: "target" },
+      { href: "/seo/usage", label: "Data allowance", icon: "chart" },
+    ],
+  },
+] as const;
+
 const DUBAI = 4 * 3_600_000;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -119,6 +131,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           engage={engage && "user" in engage ? engage.user : null}
           engageError={engage && "error" in engage ? engage.error : null}
           email={orgHasProduct(org, "email") || user.isPlatformAdmin ? (EMAIL_NAV as unknown as CrmSection[]) : null}
+          seo={orgHasProduct(org, "seo") || user.isPlatformAdmin ? (SEO_NAV as unknown as CrmSection[]) : null}
           isPlatformAdmin={user.isPlatformAdmin}
           showStart={canManage(user.role) || user.isPlatformAdmin}
         />

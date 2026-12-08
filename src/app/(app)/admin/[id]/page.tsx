@@ -8,7 +8,8 @@ import { formatMoney, formatPhone, timeAgo } from "@/lib/labels";
 import { Initials } from "@/components/ui";
 import { approveOrgAction, setOrgProductAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
 import { PRODUCTS, type ProductKey } from "@/server/products";
-import { AddUserForm, PlanForm, ResetPasswordForm } from "../forms";
+import { AddUserForm, PlanForm, ResetPasswordForm, SeoLimitForm } from "../forms";
+import { spentThisMonth } from "@/server/seo/dataforseo";
 import { fmtDate, StatusPill } from "../ui";
 
 export const metadata: Metadata = { title: "Admin · Company" };
@@ -22,7 +23,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
   const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, id)).limit(1);
   if (!org) notFound();
 
-  const [members, [usage]] = await Promise.all([
+  const [members, [usage], seoSpent] = await Promise.all([
     db.select().from(schema.users).where(eq(schema.users.orgId, id)).orderBy(asc(schema.users.createdAt)),
     db
       .select({
@@ -32,6 +33,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
         lastActivity: sql<Date | null>`(select max(created_at) from ${schema.activities} where org_id = ${id})`.mapWith((v) => (v ? new Date(v) : null)),
       })
       .from(sql`(select 1) as one`),
+    spentThisMonth(id),
   ]);
 
   const activeUsers = members.filter((m) => m.isActive).length;
@@ -90,7 +92,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
         <section className="card p-6 lg:col-span-5">
           <h2 className="text-lg font-bold">Products</h2>
           <p className="mt-1 text-sm text-slate">Which parts of Orqad AI this company can use. People switch between them at the top of the sidebar.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {(Object.keys(PRODUCTS) as ProductKey[]).map((k) => {
               const p = PRODUCTS[k];
               const soon = "soon" in p;
@@ -112,6 +114,15 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
               );
             })}
           </div>
+          {(org.products.includes("seo")) && (
+            <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
+              <div>
+                <p className="font-semibold">SEO data allowance</p>
+                <p className="text-sm text-slate">Used US${seoSpent.toFixed(2)} of US${org.seoMonthlyLimitUsd} this month. Searches stop at the limit; it resets on the 1st.</p>
+              </div>
+              <SeoLimitForm orgId={org.id} limit={org.seoMonthlyLimitUsd} />
+            </div>
+          )}
         </section>
 
         <section className="card p-6 lg:col-span-2">

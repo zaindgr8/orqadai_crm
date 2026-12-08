@@ -131,6 +131,8 @@ export const organizations = pgTable("organizations", {
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   /** Orqad AI products this company may use (see server/products.ts), switched on by the admin. */
   products: text("products").array().notNull().default(sql`ARRAY['crm']::text[]`),
+  /** Orqad AI SEO: most this company may spend on SEO data (DataForSEO) each calendar month, in US dollars. */
+  seoMonthlyLimitUsd: integer("seo_monthly_limit_usd").notNull().default(25),
   ...timestamps,
 });
 
@@ -920,3 +922,111 @@ export type Project = typeof projects.$inferSelect;
 export type ProjectStatus = (typeof projectStatusEnum.enumValues)[number];
 export type UnitStatus = (typeof unitStatusEnum.enumValues)[number];
 export type LeadRotation = typeof leadRotation.$inferSelect;
+
+// ---------- Orqad AI SEO ----------
+
+/** A website a company does SEO for: its domain, the Google market it targets, and its rivals. */
+export const seoProjects = pgTable(
+  "seo_projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Bare domain, e.g. marinaheights.ae */
+    domain: text("domain").notNull(),
+    /** Brand name people would type or ask an AI about. */
+    brand: text("brand"),
+    /** DataForSEO location code (2784 = United Arab Emirates). */
+    locationCode: integer("location_code").notNull().default(2784),
+    languageCode: text("language_code").notNull().default("en"),
+    competitors: text("competitors").array().notNull().default(sql`ARRAY[]::text[]`),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("seo_projects_org_idx").on(t.orgId)],
+);
+
+/** A keyword whose Google position is checked every week. */
+export const seoKeywords = pgTable(
+  "seo_keywords",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => seoProjects.id, { onDelete: "cascade" }),
+    keyword: text("keyword").notNull(),
+    searchVolume: integer("search_volume"),
+    /** Position on Google (1-100); null = not in the top 100. */
+    position: integer("position"),
+    previousPosition: integer("previous_position"),
+    bestPosition: integer("best_position"),
+    url: text("url"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("seo_keywords_project_keyword_idx").on(t.projectId, t.keyword), index("seo_keywords_org_checked_idx").on(t.orgId, t.checkedAt)],
+);
+
+/** Each position check, for the history chart. */
+export const seoRankChecks = pgTable(
+  "seo_rank_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    keywordId: uuid("keyword_id")
+      .notNull()
+      .references(() => seoKeywords.id, { onDelete: "cascade" }),
+    position: integer("position"),
+    url: text("url"),
+    ...timestamps,
+  },
+  (t) => [index("seo_rank_checks_keyword_idx").on(t.keywordId, t.createdAt)],
+);
+
+/**
+ * A saved result (keyword ideas, competitors, backlinks, site audit, AI visibility), so
+ * opening it again costs nothing. kind + input identify it.
+ */
+export const seoReports = pgTable(
+  "seo_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => seoProjects.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    input: text("input").notNull(),
+    data: jsonb("data").$type<unknown>().notNull(),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("seo_reports_lookup_idx").on(t.orgId, t.kind, t.input, t.createdAt)],
+);
+
+/** Every paid SEO data call, for the monthly limit and the admin's bill. */
+export const seoUsage = pgTable(
+  "seo_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    endpoint: text("endpoint").notNull(),
+    costUsd: doublePrecision("cost_usd").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("seo_usage_org_idx").on(t.orgId, t.createdAt)],
+);
+
+export type SeoProject = typeof seoProjects.$inferSelect;
+export type SeoKeyword = typeof seoKeywords.$inferSelect;

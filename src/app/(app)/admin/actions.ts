@@ -201,3 +201,13 @@ export async function setOrgProductAction(orgId: string, product: string, on: bo
   revalidatePath("/admin");
   revalidatePath(`/admin/${orgId}`);
 }
+
+/** The most a company may spend on SEO data (DataForSEO) each month, in US dollars. */
+export async function setSeoLimitAction(orgId: string, _: { error?: string; ok?: string } | undefined, fd: FormData) {
+  await requirePlatformAdmin();
+  const n = Number(fd.get("limit"));
+  if (!Number.isInteger(n) || n < 0 || n > 10_000) return { error: "Enter whole dollars, 0 to 10,000." };
+  await db.update(schema.organizations).set({ seoMonthlyLimitUsd: n }).where(eq(schema.organizations.id, orgId));
+  revalidatePath(`/admin/${orgId}`);
+  return { ok: "Saved." };
+}
