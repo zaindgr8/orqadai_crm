@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
@@ -83,6 +84,9 @@ const SEO_NAV = [
     ],
   },
 ] as const;
+
+// The signed-in app is private: never in search results.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 const DUBAI = 4 * 3_600_000;
 

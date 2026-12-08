@@ -3,9 +3,12 @@ import Link from "next/link";
 import { getCurrentUser } from "@/server/auth";
 import { Logo, LogoMark } from "@/components/logo";
 import { Icon, type IconName } from "@/components/icons";
+import { SITE, siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "Orqad AI CRM · Where Business Meets Intelligence." },
+  title: { absolute: SITE.title },
+  alternates: { canonical: "/" },
+  openGraph: { url: "/" },
   description:
     "Orqad AI CRM is the AI-powered real estate CRM for the UAE. Bayut, Property Finder, Dubizzle, Meta and WhatsApp leads in one pipeline, with Nova, your AI sales teammate. You approve, and you close.",
 };
@@ -123,6 +126,10 @@ const FAQ = [
     a: "Orqad AI is the family of AI teammates for business. Orqad AI CRM is its sales teammate, Nova, built for real estate teams in the UAE.",
   },
   {
+    q: "What else is in Orqad AI besides the CRM?",
+    a: "Orqad AI Engage is a shared WhatsApp and Instagram inbox with an AI assistant, Orqad AI Email runs outreach campaigns, and Orqad AI SEO tracks your Google rankings, competitors, backlinks and AI visibility. Each one is switched on for your company when you need it.",
+  },
+  {
     q: "Where is my data stored?",
     a: "In a managed PostgreSQL database with row-level security switched on. Only the Orqad AI CRM server can read or write your data, and every company's data is kept separate.",
   },
@@ -137,8 +144,48 @@ export default async function LandingPage() {
   const primaryHref = "/dashboard";
   const primaryLabel = session ? "Go to your dashboard" : "Start my pipeline";
 
+  const url = siteUrl();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${url}/#organization`,
+        name: "Orqad AI",
+        url,
+        logo: `${url}/icon.svg`,
+        slogan: SITE.tagline,
+        areaServed: ["AE", "Dubai"],
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${url}/#website`,
+        name: SITE.name,
+        url,
+        inLanguage: "en-AE",
+        publisher: { "@id": `${url}/#organization` },
+      },
+      {
+        "@type": "SoftwareApplication",
+        name: SITE.name,
+        url,
+        description: SITE.description,
+        applicationCategory: "BusinessApplication",
+        applicationSubCategory: "Real estate CRM",
+        operatingSystem: "Web",
+        areaServed: "AE",
+        publisher: { "@id": `${url}/#organization` },
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+      },
+    ],
+  };
+
   return (
     <div className="bg-cream text-ink">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       {/* Nav */}
       <header className="sticky top-0 z-30 border-b border-line/70 bg-cream/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 md:px-6">
@@ -171,11 +218,13 @@ export default async function LandingPage() {
       <section className="relative overflow-hidden">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-14 md:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
           <div>
-            <p className="inline-flex rounded-full bg-peach px-3 py-1 text-xs font-extrabold uppercase tracking-[0.18em] text-coral-dark">
-              AI-powered CRM · for UAE real estate
-            </p>
-            <h1 className="mt-6 text-5xl font-extrabold leading-[1.02] tracking-[-0.04em] md:text-7xl">
-              Where Business Meets Intelligence<span className="text-coral">.</span>
+            <h1>
+              <span className="inline-flex rounded-full bg-peach px-3 py-1 text-xs font-extrabold uppercase tracking-[0.18em] text-coral-dark">
+                AI real estate CRM · Dubai &amp; the UAE
+              </span>
+              <span className="mt-6 block text-5xl font-extrabold leading-[1.02] tracking-[-0.04em] md:text-7xl">
+                Where Business Meets Intelligence<span className="text-coral">.</span>
+              </span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-slate">
               Every lead from Bayut, Property Finder, Dubizzle, Meta and WhatsApp in one pipeline. Nova, your AI sales teammate,

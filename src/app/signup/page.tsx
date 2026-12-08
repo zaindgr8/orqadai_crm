@@ -5,7 +5,11 @@ import { getCurrentUser } from "@/server/auth";
 import { Logo } from "@/components/logo";
 import { SignupForm } from "./signup-form";
 
-export const metadata: Metadata = { title: "Create your workspace" };
+export const metadata: Metadata = {
+  title: "Create your workspace",
+  description: "Start your Orqad AI CRM workspace in under a minute: bring in Bayut, Property Finder, Dubizzle and WhatsApp leads and let Nova, your AI sales teammate, keep every follow-up on time.",
+  alternates: { canonical: "/signup" },
+};
 
 export default async function SignupPage() {
   if (await getCurrentUser()) redirect("/dashboard");

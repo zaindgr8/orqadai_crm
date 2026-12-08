@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { SITE, siteUrl } from "@/lib/site";
 import { IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -6,10 +7,22 @@ const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin
 const plexArabic = IBM_Plex_Sans_Arabic({ variable: "--font-plex-arabic", subsets: ["arabic"], weight: ["500", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "Orqad AI CRM · Where Business Meets Intelligence.", template: "%s · Orqad AI CRM" },
-  description: "Orqad AI CRM, the AI-powered real estate CRM for the UAE. Your AI sales squad works your pipeline around the clock: every lead logged, every follow-up on time. You approve, and you close.",
-  applicationName: "Orqad AI CRM",
+  metadataBase: new URL(siteUrl()),
+  title: { default: SITE.title, template: "%s · Orqad AI CRM" },
+  description: SITE.description,
+  applicationName: SITE.name,
+  keywords: [...SITE.keywords],
+  authors: [{ name: "Orqad AI" }],
+  creator: "Orqad AI",
+  publisher: "Orqad AI",
+  openGraph: { type: "website", siteName: SITE.name, title: SITE.title, description: SITE.description, locale: "en_AE" },
+  twitter: { card: "summary_large_image", title: SITE.title, description: SITE.description },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  formatDetection: { telephone: false },
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
 };
+
+export const viewport: Viewport = { themeColor: "#1b1a2e" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

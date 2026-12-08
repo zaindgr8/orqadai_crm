@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/server/auth";
 import { Logo } from "@/components/logo";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Sign in", description: "Sign in to Orqad AI CRM, the AI real estate CRM for Dubai and the UAE.", alternates: { canonical: "/login" } };
 
 export default async function LoginPage() {
   if (await getCurrentUser()) redirect("/dashboard");

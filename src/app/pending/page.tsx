@@ -6,7 +6,7 @@ import { Logo } from "@/components/logo";
 import { formatPhone } from "@/lib/labels";
 import { logoutAction } from "@/app/(app)/actions";
 
-export const metadata: Metadata = { title: "Waiting for access" };
+export const metadata: Metadata = { title: "Waiting for access", robots: { index: false } };
 
 export default async function PendingPage() {
   const session = await getCurrentUser();

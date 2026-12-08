@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
     "How Orqad AI CRM collects, uses and protects data — for agencies, their leads and their clients.",
+  alternates: { canonical: "/privacy" },
 };
 
 type Section = {
