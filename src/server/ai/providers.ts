@@ -1,9 +1,10 @@
 import "server-only";
 import type { AiProvider } from "../db/schema";
+import { publicUrl } from "../seo/audit";
 
 /**
  * One small adapter per AI provider, so companies can bring their own Claude, ChatGPT,
- * Gemini or Muse Spark key. Each call runs one model step (no streaming); the agent loop
+ * Gemini or Muse Spark key, or one from any OpenAI-compatible service (Kimi, DeepSeek…). Each call runs one model step (no streaming); the agent loop
  * in agent.ts runs tools between steps and streams progress to the browser.
  */
 
@@ -20,11 +21,22 @@ export const PROVIDERS: Record<AiProvider, { label: string; company: string; key
   openai: { label: "ChatGPT", company: "OpenAI", keyHint: "sk-…", keyUrl: "https://platform.openai.com/api-keys" },
   google: { label: "Gemini", company: "Google", keyHint: "AIza…", keyUrl: "https://aistudio.google.com/apikey" },
   meta: { label: "Muse Spark", company: "Meta", keyHint: "Meta Model API key", keyUrl: "https://dev.meta.ai/", defaultModel: "muse-spark-1.3" },
+  custom: { label: "Custom AI", company: "The AI provider", keyHint: "API key", keyUrl: "" },
 };
 
-export class ProviderError extends Error {}
+/** Which AI to call. "custom" also needs the service's address. A saved ai_settings row fits. */
+export type AiTarget = { provider: AiProvider; baseUrl?: string | null; providerName?: string | null };
 
-const BASE: Record<AiProvider, string> = {
+export const targetLabel = (t: AiTarget) => t.providerName || PROVIDERS[t.provider].label;
+const targetCompany = (t: AiTarget) => t.providerName || PROVIDERS[t.provider].company;
+
+export class ProviderError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
+
+const BASE: Record<Exclude<AiProvider, "custom">, string> = {
   anthropic: "https://api.anthropic.com/v1",
   openai: "https://api.openai.com/v1",
   google: "https://generativelanguage.googleapis.com/v1beta",
@@ -32,9 +44,14 @@ const BASE: Record<AiProvider, string> = {
 };
 
 /** Local testing can point a provider at a fake server; never in production. */
-function base(p: AiProvider) {
+async function base(t: AiTarget): Promise<string> {
+  const p = t.provider;
   const override = process.env.NODE_ENV !== "production" ? process.env[`PM_AI_BASE_URL_${p.toUpperCase()}`] : undefined;
-  return override || BASE[p];
+  if (override) return override;
+  if (p !== "custom") return BASE[p];
+  // The company typed this address, so never let it reach our own network.
+  if (!t.baseUrl?.startsWith("https://") || !(await publicUrl(t.baseUrl))) throw new ProviderError("That API address can't be reached. Use the https:// address from your AI provider's documentation.");
+  return t.baseUrl;
 }
 
 function headers(p: AiProvider, key: string): Record<string, string> {
@@ -43,19 +60,22 @@ function headers(p: AiProvider, key: string): Record<string, string> {
   return { authorization: `Bearer ${key}`, "content-type": "application/json" };
 }
 
-export async function call(p: AiProvider, key: string, path: string, body?: unknown, timeoutMs = 55_000) {
+export async function call(t: AiTarget, key: string, path: string, body?: unknown, timeoutMs = 55_000) {
+  const p = t.provider;
+  const root = await base(t);
   let res: Response;
   try {
-    res = await fetch(`${base(p)}${path}`, {
+    res = await fetch(`${root}${path}`, {
       method: body ? "POST" : "GET",
       headers: headers(p, key),
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
+      ...(p === "custom" ? { redirect: "error" as const } : {}),
     });
   } catch (e) {
     const timedOut = e instanceof Error && e.name === "TimeoutError";
-    throw new ProviderError(timedOut ? `${PROVIDERS[p].label} took too long to answer. Try again.` : `Couldn't reach ${PROVIDERS[p].company}. Check your connection and try again.`);
+    throw new ProviderError(timedOut ? `${targetLabel(t)} took too long to answer. Try again.` : `Couldn't reach ${targetCompany(t)}. Check your connection and try again.`);
   }
   const text = await res.text();
   let json: Record<string, unknown> = {};
@@ -67,11 +87,11 @@ export async function call(p: AiProvider, key: string, path: string, body?: unkn
   if (!res.ok) {
     const err = json.error as { message?: string } | string | undefined;
     const detail = (typeof err === "string" ? err : err?.message) || text.slice(0, 200);
-    const who = `${PROVIDERS[p].company}`;
-    if (res.status === 401 || res.status === 403) throw new ProviderError(`${who} rejected the API key. Check it in Settings → AI assistant.`);
-    if (res.status === 429) throw new ProviderError(`${who} says the key is over its limit or out of credit. ${detail}`.trim());
-    if (res.status === 404) throw new ProviderError(`${who} couldn't find that model. Pick another model in Settings → AI assistant.`);
-    throw new ProviderError(`${who} returned an error (${res.status}): ${detail}`);
+    const who = targetCompany(t);
+    if (res.status === 401 || res.status === 403) throw new ProviderError(`${who} rejected the API key. Check it in Settings → AI assistant, and that you picked the provider the key came from.`, res.status);
+    if (res.status === 429) throw new ProviderError(`${who} says the key is over its limit or out of credit. ${detail}`.trim(), 429);
+    if (res.status === 404) throw new ProviderError(`${who} couldn't find that model. Pick another model in Settings → AI assistant.`, 404);
+    throw new ProviderError(`${who} returned an error (${res.status}): ${detail}`, res.status);
   }
   return json;
 }
@@ -79,17 +99,19 @@ export async function call(p: AiProvider, key: string, path: string, body?: unkn
 /* ---------- models ---------- */
 
 /** Check the key and list the chat models it can use, best first. */
-export async function listModels(p: AiProvider, key: string): Promise<string[]> {
+export async function listModels(t: AiTarget, key: string): Promise<string[]> {
+  const p = t.provider;
   if (p === "google") {
-    const j = (await call(p, key, "/models?pageSize=1000", undefined, 15_000)) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
+    const j = (await call(t, key, "/models?pageSize=1000", undefined, 15_000)) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
     return (j.models ?? [])
       .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
       .map((m) => m.name.replace(/^models\//, ""))
       .filter((id) => id.startsWith("gemini") && !/(embedding|tts|image|live|aqa|vision|learnlm|audio)/.test(id))
       .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
   }
-  const j = (await call(p, key, "/models", undefined, 15_000)) as { data?: { id: string; created?: number }[] };
-  let rows = j.data ?? [];
+  const j = (await call(t, key, "/models", undefined, 15_000)) as { data?: { id: string; created?: number }[] } | { id: string; created?: number }[];
+  let rows = (Array.isArray(j) ? j : j.data) ?? [];
+  if (p === "custom") rows = rows.filter((m) => m?.id && !/(embed|tts|whisper|transcri|image|moderation|rerank|guard)/i.test(m.id));
   if (p === "openai") {
     rows = rows
       .filter((m) => /^(gpt-|o\d|chatgpt-)/.test(m.id) && !/(audio|realtime|tts|transcribe|image|search|embedding|moderation|instruct|codex|dall)/.test(m.id))
@@ -105,10 +127,16 @@ export function pickDefaultModel(p: AiProvider, models: string[]) {
 
 /* ---------- one model step ---------- */
 
-export async function runStep(p: AiProvider, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
-  if (p === "anthropic") return anthropicStep(key, model, system, history, tools);
-  if (p === "google") return geminiStep(key, model, system, history, tools);
-  return openAiStep(p, key, model, system, history, tools);
+/** Send one tiny message with a tool, to prove the key, address and model really work for Nova. */
+export async function testModel(t: AiTarget, key: string, model: string) {
+  const ping: ToolSpec = { name: "ping", description: "Connection test. No need to use it.", schema: { type: "object", properties: {} } };
+  await runStep(t, key, model, "Reply with the word OK.", [{ role: "user", text: "Are you there?" }], [ping]);
+}
+
+export async function runStep(t: AiTarget, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
+  if (t.provider === "anthropic") return anthropicStep(key, model, system, history, tools);
+  if (t.provider === "google") return geminiStep(key, model, system, history, tools);
+  return openAiStep(t, key, model, system, history, tools);
 }
 
 function parseResult(text: string): unknown {
@@ -133,7 +161,7 @@ async function anthropicStep(key: string, model: string, system: string, history
     else if (m.provider === "anthropic" && Array.isArray(m.raw)) push("assistant", m.raw as Block[]);
     else push("assistant", [...(m.text ? [{ type: "text", text: m.text }] : []), ...m.toolCalls.map((c) => ({ type: "tool_use", id: c.id, name: c.name, input: c.args }))]);
   }
-  const j = (await call("anthropic", key, "/messages", {
+  const j = (await call({ provider: "anthropic" }, key, "/messages", {
     model,
     max_tokens: 4096,
     system,
@@ -149,26 +177,30 @@ async function anthropicStep(key: string, model: string, system: string, history
   };
 }
 
-async function openAiStep(p: AiProvider, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
+async function openAiStep(t: AiTarget, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
   const messages: Record<string, unknown>[] = [{ role: "system", content: system }];
   for (const m of history) {
     if (m.role === "user") messages.push({ role: "user", content: m.text });
     else if (m.role === "tool") messages.push({ role: "tool", tool_call_id: m.toolCallId, content: m.result });
-    else
+    else {
+      // Thinking models (DeepSeek, Kimi) want their own reasoning back after a tool call. Other services reject it.
+      const raw = m.raw as { reasoning_content?: unknown; _baseUrl?: string } | undefined;
+      const reasoning = t.provider === "custom" && m.provider === "custom" && m.toolCalls.length && raw?._baseUrl === t.baseUrl ? raw?.reasoning_content : undefined;
       messages.push({
         role: "assistant",
         content: m.text || null,
+        ...(reasoning ? { reasoning_content: reasoning } : {}),
         ...(m.toolCalls.length ? { tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })) } : {}),
       });
+    }
   }
-  const j = (await call(p, key, "/chat/completions", {
+  const j = (await call(t, key, "/chat/completions", {
     model,
     messages,
-    tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })),
-    tool_choice: "auto",
+    ...(tools.length ? { tools: tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.schema } })), tool_choice: "auto" } : {}),
   })) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments?: string } }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   const msg = j.choices?.[0]?.message;
-  if (!msg) throw new ProviderError(`${PROVIDERS[p].label} didn't return an answer. Try again.`);
+  if (!msg) throw new ProviderError(`${targetLabel(t)} didn't return an answer. Try again.`);
   return {
     text: (msg.content ?? "").trim(),
     toolCalls: (msg.tool_calls ?? []).map((c) => {
@@ -180,7 +212,7 @@ async function openAiStep(p: AiProvider, key: string, model: string, system: str
       }
       return { id: c.id, name: c.function.name, args };
     }),
-    raw: msg,
+    raw: t.provider === "custom" ? { ...msg, _baseUrl: t.baseUrl } : msg,
     usage: { input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 },
   };
 }
@@ -211,7 +243,7 @@ async function geminiStep(key: string, model: string, system: string, history: C
       if (parts.length) push("model", parts);
     }
   }
-  const j = (await call("google", key, `/models/${encodeURIComponent(model)}:generateContent`, {
+  const j = (await call({ provider: "google" }, key, `/models/${encodeURIComponent(model)}:generateContent`, {
     systemInstruction: { parts: [{ text: system }] },
     contents,
     tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.schema })) }],

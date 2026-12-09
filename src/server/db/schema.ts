@@ -93,7 +93,7 @@ export const listingStatusEnum = pgEnum("listing_status", ["draft", "live", "res
 export const projectStatusEnum = pgEnum("project_status", ["off_plan", "under_construction", "ready"]);
 export const unitStatusEnum = pgEnum("unit_status", ["available", "reserved", "sold"]);
 export const supportRequestStatusEnum = pgEnum("support_request_status", ["open", "done"]);
-export const aiProviderEnum = pgEnum("ai_provider", ["anthropic", "openai", "google", "meta"]);
+export const aiProviderEnum = pgEnum("ai_provider", ["anthropic", "openai", "google", "meta", "custom"]);
 export const aiRoleEnum = pgEnum("ai_role", ["user", "assistant", "tool"]);
 export const connectionKindEnum = pgEnum("connection_kind", ["lead_email", "webhook", "google_ads"]);
 export const metaConnectionKindEnum = pgEnum("meta_connection_kind", ["facebook_page", "whatsapp"]);
@@ -457,6 +457,9 @@ export const aiSettings = pgTable("ai_settings", {
     .primaryKey()
     .references(() => organizations.id, { onDelete: "cascade" }),
   provider: aiProviderEnum("provider").notNull(),
+  /** Only for "custom" (Kimi, DeepSeek or any OpenAI-compatible service): its name and API address. */
+  providerName: text("provider_name"),
+  baseUrl: text("base_url"),
   model: text("model").notNull(),
   /** AES-256-GCM: iv.tag.ciphertext, base64url. */
   encryptedKey: text("encrypted_key").notNull(),

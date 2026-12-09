@@ -43,7 +43,7 @@ export async function readFormAAction(formData: FormData): Promise<FormAResult> 
 
   let raw: Record<string, unknown>;
   try {
-    raw = await readDocument(ai.provider, ai.key, ai.model, PROMPT, {
+    raw = await readDocument(ai, ai.key, ai.model, PROMPT, {
       mime: file.type, name: file.name, base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
     });
   } catch (e) {

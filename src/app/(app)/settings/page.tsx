@@ -46,7 +46,7 @@ export default async function SettingsPage() {
     .orderBy(desc(schema.apiTokens.createdAt));
 
   const [ai] = await db
-    .select({ provider: schema.aiSettings.provider, model: schema.aiSettings.model, keyLast4: schema.aiSettings.keyLast4, autoAct: schema.aiSettings.autoAct, updatedAt: schema.aiSettings.updatedAt })
+    .select({ provider: schema.aiSettings.provider, providerName: schema.aiSettings.providerName, baseUrl: schema.aiSettings.baseUrl, model: schema.aiSettings.model, keyLast4: schema.aiSettings.keyLast4, autoAct: schema.aiSettings.autoAct, updatedAt: schema.aiSettings.updatedAt })
     .from(schema.aiSettings)
     .where(eq(schema.aiSettings.orgId, session.org.id))
     .limit(1);
@@ -187,7 +187,7 @@ export default async function SettingsPage() {
         <p className="eyebrow">New</p>
         <h2 className="font-semibold">AI assistant</h2>
         <p className="mb-4 max-w-2xl text-xs text-slate-500">
-          Chat with Nova, your AI sales teammate, using your own Claude, ChatGPT, Gemini or Muse Spark key. It answers questions about leads, listings and reports, and does the work for you:
+          Chat with Nova, your AI sales teammate, using your own Claude, ChatGPT, Gemini, Kimi, DeepSeek or any other AI key. It answers questions about leads, listings and reports, and does the work for you:
           logs calls, books site visits, adds listings and more. Everyone in your team uses the company key, and each person only sees what they can see in Orqad AI CRM.
         </p>
         <AiKeyForm

@@ -1,20 +1,31 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { AI_PRESETS } from "@/lib/ai-presets";
 import { checkAiKeyAction, removeAiSettingsAction, saveAiSettingsAction } from "./ai-actions";
 
-type Provider = "anthropic" | "openai" | "google" | "meta";
-const OPTIONS: { id: Provider; label: string; company: string; hint: string; url: string }[] = [
-  { id: "anthropic", label: "Claude", company: "Anthropic", hint: "sk-ant-…", url: "https://console.anthropic.com/settings/keys" },
-  { id: "openai", label: "ChatGPT", company: "OpenAI", hint: "sk-…", url: "https://platform.openai.com/api-keys" },
-  { id: "google", label: "Gemini", company: "Google", hint: "AIza…", url: "https://aistudio.google.com/apikey" },
-  { id: "meta", label: "Muse Spark", company: "Meta", hint: "Meta Model API key", url: "https://dev.meta.ai/" },
+type Provider = "anthropic" | "openai" | "google" | "meta" | "custom";
+type Option = { id: string; provider: Provider; label: string; company: string; hint: string; url: string; baseUrl?: string };
+const OPTIONS: Option[] = [
+  { id: "anthropic", provider: "anthropic", label: "Claude", company: "Anthropic", hint: "sk-ant-…", url: "https://console.anthropic.com/settings/keys" },
+  { id: "openai", provider: "openai", label: "ChatGPT", company: "OpenAI", hint: "sk-…", url: "https://platform.openai.com/api-keys" },
+  { id: "google", provider: "google", label: "Gemini", company: "Google", hint: "AIza…", url: "https://aistudio.google.com/apikey" },
+  { id: "meta", provider: "meta", label: "Muse Spark", company: "Meta", hint: "Meta Model API key", url: "https://dev.meta.ai/" },
+  ...AI_PRESETS.map((x) => ({ id: x.id, provider: "custom" as const, label: x.label, company: x.company, hint: "API key", url: x.keyUrl, baseUrl: x.baseUrl })),
+  { id: "other", provider: "custom", label: "Other", company: "Any OpenAI-compatible key", hint: "API key", url: "" },
 ];
 
-export type CurrentAi = { provider: Provider; model: string; keyLast4: string; autoAct: boolean; updatedAt: string } | null;
+/** Which tile a saved setting belongs to. */
+function optionFor(c: NonNullable<CurrentAi>) {
+  if (c.provider !== "custom") return c.provider;
+  return OPTIONS.find((o) => o.baseUrl && o.baseUrl === c.baseUrl)?.id ?? "other";
+}
+const labelOf = (c: NonNullable<CurrentAi>) => c.providerName || OPTIONS.find((o) => o.id === c.provider)?.label;
+
+export type CurrentAi = { provider: Provider; providerName: string | null; baseUrl: string | null; model: string; keyLast4: string; autoAct: boolean; updatedAt: string } | null;
 
 export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; canEdit: boolean; isOwner: boolean }) {
-  const [provider, setProvider] = useState<Provider>(current?.provider ?? "anthropic");
+  const [provider, setProvider] = useState(current ? optionFor(current) : "anthropic");
   const [checked, check, checking] = useActionState(checkAiKeyAction, undefined);
   const [editing, setEditing] = useState(!current);
   const [saved, save, saving] = useActionState(async (prev: Awaited<ReturnType<typeof saveAiSettingsAction>>, fd: FormData) => {
@@ -23,25 +34,37 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
     return r;
   }, undefined);
   const [key, setKey] = useState("");
+  const [otherName, setOtherName] = useState(provider === "other" ? (current?.providerName ?? "") : "");
+  const [otherUrl, setOtherUrl] = useState(provider === "other" ? (current?.baseUrl ?? "") : "");
   const [modelPick, setModelPick] = useState<string | null>(null);
   const [autoAct, setAutoAct] = useState(current?.autoAct ?? false);
   const opt = OPTIONS.find((o) => o.id === provider)!;
+  const other = provider === "other";
+  const custom = opt.provider === "custom";
+  // A check only counts for the tile and address it was run on.
+  const choice = other ? `other ${otherUrl.trim()}` : provider;
   // Build the form data from state, so nothing is lost when React resets the form after an action.
+  const checkedHere = checked?.choice === choice;
   const data = () => {
     const f = new FormData();
-    f.set("provider", provider);
+    f.set("provider", opt.provider);
+    f.set("choice", choice);
+    if (custom) {
+      f.set("providerName", other ? otherName : opt.label);
+      f.set("baseUrl", other ? otherUrl : opt.baseUrl!);
+    }
     f.set("key", key);
-    f.set("model", modelPick ?? checked?.model ?? "");
+    f.set("model", modelPick ?? (checkedHere ? checked?.model : "") ?? "");
     if (autoAct) f.set("autoAct", "on");
     return f;
   };
-  const models = checked?.provider === provider ? checked.models : undefined;
-  const sameAsCurrent = current?.provider === provider;
+  const models = checkedHere ? checked?.models : undefined;
+  const sameAsCurrent = !!current && optionFor(current) === provider && (!other || current.baseUrl === otherUrl.trim());
 
   if (!canEdit) {
     return current ? (
       <p className="text-sm text-slate-600">
-        Using <b>{OPTIONS.find((o) => o.id === current.provider)?.label}</b> ({current.model}). Open the assistant from the menu or the button at the bottom right.
+        Using <b>{labelOf(current)}</b> ({current.model}). Open the assistant from the menu or the button at the bottom right.
       </p>
     ) : (
       <p className="text-sm text-slate-500">Not set up yet. Ask your company owner to add an AI key here.</p>
@@ -53,7 +76,7 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3">
         <div className="text-sm">
           <p>
-            <b>{OPTIONS.find((o) => o.id === current.provider)?.label}</b> · {current.model}
+            <b>{labelOf(current)}</b> · {current.model}
           </p>
           <p className="text-xs text-slate-500">
             Key ending {current.keyLast4} · {current.autoAct ? "acts without asking" : "asks you to confirm before changing anything"}
@@ -96,8 +119,32 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
         </div>
       </div>
 
+      {other && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="ai-name">Provider name</label>
+            <input id="ai-name" value={otherName} onChange={(e) => setOtherName(e.target.value)} maxLength={40} placeholder="e.g. Together AI" className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="ai-url">API address (base URL)</label>
+            <input
+              id="ai-url"
+              type="url"
+              value={otherUrl}
+              onChange={(e) => {
+                setOtherUrl(e.target.value);
+                setModelPick(null);
+              }}
+              placeholder="https://api.example.com/v1"
+              className="input font-mono"
+            />
+          </div>
+          <p className="text-xs text-slate-500 sm:col-span-2">Works with any service that says it is &ldquo;OpenAI-compatible&rdquo;. Copy the base URL from its API documentation.</p>
+        </div>
+      )}
+
       <div>
-        <label className="label" htmlFor="ai-key">{opt.company} API key</label>
+        <label className="label" htmlFor="ai-key">{other ? "" : `${custom ? opt.label : opt.company} `}API key</label>
         <input
           id="ai-key"
           name="key"
@@ -109,8 +156,13 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
           className="input font-mono"
         />
         <p className="mt-1 text-xs text-slate-500">
-          Get one at{" "}
-          <a href={opt.url} target="_blank" rel="noreferrer" className="text-brand hover:underline">{opt.url.replace(/^https:\/\//, "")}</a>. Your company pays {opt.company} directly for what the assistant uses. The key is
+          {opt.url && (
+            <>
+              Get one at{" "}
+              <a href={opt.url} target="_blank" rel="noreferrer" className="text-brand hover:underline">{opt.url.replace(/^https:\/\//, "")}</a>.{" "}
+            </>
+          )}
+          Your company pays {other ? "the provider" : custom ? opt.label : opt.company} directly for what the assistant uses. The key is
           stored encrypted and never shown again.
         </p>
       </div>
@@ -118,19 +170,33 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
       <button type="button" onClick={() => startTransition(() => check(data()))} disabled={checking} className="btn-secondary h-9 px-3 text-sm">
         {checking ? "Checking…" : models ? "Check again" : "Check key and load models"}
       </button>
-      {checked?.error && checked.provider === provider && <p className="text-sm text-coral-dark">{checked.error}</p>}
+      {checked?.error && checkedHere && <p className="text-sm text-coral-dark">{checked.error}</p>}
 
       {models && (
         <div className="space-y-4 rounded-lg border border-mint bg-mint-soft/30 p-3">
-          <p className="text-sm font-medium text-brand-dark">Key works ✓ · {models.length} models available</p>
+          <p className="text-sm font-medium text-brand-dark">{models.length ? `${custom ? "Connected" : "Key works"} ✓ · ${models.length} models available` : "This provider doesn't list its models. Type the model name from its documentation."}</p>
           <div>
             <label className="label" htmlFor="ai-model">Model</label>
+            {custom ? (
+              <>
+                <input id="ai-model" list="ai-models" value={modelPick ?? checked?.model ?? ""} onChange={(e) => setModelPick(e.target.value)} placeholder="Type or pick a model" className="input" />
+                <datalist id="ai-models">
+                  {models.map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+                <p className="mt-1 text-xs text-slate-500">Clear the box to see every model. Pick a chat model that supports tools; Save sends it one short test message.</p>
+              </>
+            ) : (
+              <>
             <select id="ai-model" name="model" value={modelPick ?? checked?.model ?? ""} onChange={(e) => setModelPick(e.target.value)} className="input">
               {models.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
             <p className="mt-1 text-xs text-slate-500">The newest models are at the top. Larger models answer better; smaller ones are faster and cheaper.</p>
+              </>
+            )}
           </div>
           {isOwner && (
             <label className="flex items-start gap-2 text-sm">
@@ -147,7 +213,7 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
               <button type="button" onClick={() => setEditing(false)} className="text-sm text-slate-500 hover:underline">Cancel</button>
             )}
           </div>
-          {saved?.error && <p className="text-sm text-coral-dark">{saved.error}</p>}
+          {saved?.error && saved.choice === choice && <p className="text-sm text-coral-dark">{saved.error}</p>}
         </div>
       )}
     </form>

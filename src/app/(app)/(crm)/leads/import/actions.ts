@@ -18,7 +18,7 @@ async function askAi(orgId: string, system: string, prompt: string, tool: { name
   const cfg = await loadAiConfig(orgId);
   if (!cfg) return { unavailable: true as const };
   try {
-    const step = await runStep(cfg.provider, cfg.key, cfg.model, system, [{ role: "user", text: prompt }], [tool]);
+    const step = await runStep(cfg, cfg.key, cfg.model, system, [{ role: "user", text: prompt }], [tool]);
     const call = step.toolCalls.find((c) => c.name === tool.name);
     if (call) return { args: call.args };
     const json = step.text.match(/\{[\s\S]*\}/)?.[0];

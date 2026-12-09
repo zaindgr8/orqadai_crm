@@ -34,7 +34,7 @@ export const INTEGRATIONS: Integration[] = [
   { key: "bulk_messaging", name: "Bulk SMS, email and WhatsApp", group: "Calling and messaging", status: "soon", summary: "Send a new launch or price drop to a filtered list of leads in one go." },
   { key: "reelly", name: "Reelly off-plan catalogue", group: "Inventory", status: "live", summary: "Every UAE off-plan launch with prices, payment plans, handover dates, brochures and floor plans. Match projects to leads and add them to your inventory in one click.", href: "/integrations/reelly" },
   { key: "mobile_app", name: "Mobile app (iOS and Android)", group: "Apps and AI", status: "soon", summary: "A Orqad AI CRM app with push notifications for new leads.", today: "Orqad AI CRM works in your phone's browser, including check-in." },
-  { key: "ai_assistant", name: "Nova, the AI assistant", group: "Apps and AI", status: "live", summary: "Chat with Nova, your AI sales teammate, using your own Claude, ChatGPT, Gemini or Muse Spark key. It answers questions and does the work.", href: "/assistant" },
+  { key: "ai_assistant", name: "Nova, the AI assistant", group: "Apps and AI", status: "live", summary: "Chat with Nova, your AI sales teammate, using your own Claude, ChatGPT, Gemini, Kimi, DeepSeek or any other AI key. It answers questions and does the work.", href: "/assistant" },
   { key: "mcp", name: "Claude, Cursor and Meta Muse connector", group: "Apps and AI", status: "live", summary: "Connect outside AI assistants to Orqad AI CRM with a personal token.", href: "/settings#ai-connector" },
 ];
 

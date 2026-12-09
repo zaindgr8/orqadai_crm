@@ -248,7 +248,7 @@ export function AssistantChat({
         <p className="font-display text-lg font-bold">Set up your AI assistant</p>
         <p className="max-w-sm text-sm text-slate-500">
           {status.canSetUp
-            ? "Add your company's Claude, ChatGPT, Gemini or Muse Spark API key. It takes a minute."
+            ? "Add your company's Claude, ChatGPT, Gemini, Kimi, DeepSeek or any other AI key. It takes a minute."
             : "Ask your company owner to add an AI key in Settings → AI assistant."}
         </p>
         {status.canSetUp && <Link href="/settings#ai-assistant" className="btn-primary h-9 px-4 text-sm">Add an AI key</Link>}

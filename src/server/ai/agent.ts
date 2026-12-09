@@ -5,7 +5,7 @@ import { leadScope } from "../leads/access";
 import { assistantTools, callTool, SERVER_INSTRUCTIONS, toolTitle } from "../mcp/tools";
 import type { McpSession } from "../mcp/auth";
 import { decryptSecret } from "./crypto";
-import { PROVIDERS, ProviderError, runStep, type ChatMsg, type ToolCall } from "./providers";
+import { ProviderError, runStep, targetLabel, type ChatMsg, type ToolCall } from "./providers";
 
 /** What the browser receives, one JSON object per line. */
 export type AssistantEvent =
@@ -255,7 +255,7 @@ export async function* runAssistant(s: McpSession, input: AssistantInput): Async
 
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
-      const r = await runStep(cfg.provider, cfg.key, cfg.model, system, window(), tools);
+      const r = await runStep(cfg, cfg.key, cfg.model, system, window(), tools);
       const meta: Meta = { toolCalls: r.toolCalls, raw: r.raw, provider: cfg.provider, usage: r.usage, model: cfg.model };
       history.push({ role: "assistant", text: r.text, toolCalls: r.toolCalls, raw: r.raw, provider: cfg.provider });
 
@@ -285,7 +285,7 @@ export async function* runAssistant(s: McpSession, input: AssistantInput): Async
       }
     }
   } catch (e) {
-    const message = e instanceof ProviderError ? e.message : `${PROVIDERS[cfg.provider].label} ran into a problem. Try again.`;
+    const message = e instanceof ProviderError ? e.message : `${targetLabel(cfg)} ran into a problem. Try again.`;
     if (!(e instanceof ProviderError)) console.error("assistant failed", e);
     yield { type: "error", message };
   }
