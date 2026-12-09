@@ -11,8 +11,15 @@ export const AI_PRESETS: AiPreset[] = [
   { id: "qwen", label: "Qwen", company: "Alibaba Cloud", baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", keyUrl: "https://modelstudio.console.alibabacloud.com" },
   { id: "mistral", label: "Mistral", company: "Mistral AI", baseUrl: "https://api.mistral.ai/v1", keyUrl: "https://console.mistral.ai/api-keys" },
   { id: "groq", label: "Groq", company: "Groq", baseUrl: "https://api.groq.com/openai/v1", keyUrl: "https://console.groq.com/keys" },
+  { id: "nvidia", label: "NVIDIA", company: "Kimi, DeepSeek, Llama and more", baseUrl: "https://integrate.api.nvidia.com/v1", keyUrl: "https://build.nvidia.com" },
   { id: "openrouter", label: "OpenRouter", company: "Hundreds of models", baseUrl: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/settings/keys" },
 ];
+
+/** Which provider a key belongs to, when its first letters give it away. */
+export function providerOfKey(key: string): string | null {
+  const prefixes: [string, string][] = [["sk-ant-", "anthropic"], ["sk-or-", "openrouter"], ["sk-proj-", "openai"], ["nvapi-", "nvidia"], ["gsk_", "groq"], ["xai-", "grok"], ["AIza", "google"]];
+  return prefixes.find(([p]) => key.trim().startsWith(p))?.[1] ?? null;
+}
 
 /** Tidy a pasted API address. Returns null when it isn't a plain https address. */
 export function cleanBaseUrl(raw: string): string | null {

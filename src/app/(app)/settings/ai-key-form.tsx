@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useId, useState } from "react";
-import { AI_PRESETS } from "@/lib/ai-presets";
+import { AI_PRESETS, providerOfKey } from "@/lib/ai-presets";
 import { checkAiKeyAction, removeAiSettingsAction, saveAiSettingsAction } from "./ai-actions";
 
 type Provider = "anthropic" | "openai" | "google" | "meta" | "custom";
@@ -147,7 +147,15 @@ export function AiKeyForm({ current, scope, isOwner = false, optional = false }:
           name="key"
           type="password"
           value={key}
-          onChange={(e) => setKey(e.target.value)}
+          onChange={(e) => {
+            setKey(e.target.value);
+            // The same model is sold by several services, so go by who issued the key.
+            const owner = providerOfKey(e.target.value);
+            if (owner && owner !== provider && !other) {
+              setProvider(owner);
+              setModelPick(null);
+            }
+          }}
           autoComplete="off"
           placeholder={sameAsCurrent ? `Leave empty to keep the key ending ${current!.keyLast4}` : opt.hint}
           className="input font-mono"

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanBaseUrl } from "@/lib/ai-presets";
+import { cleanBaseUrl, providerOfKey } from "@/lib/ai-presets";
 import { listModels, ProviderError, runStep, type AiTarget } from "@/server/ai/providers";
 
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "93.184.216.34" }] }));
@@ -40,6 +40,12 @@ describe("custom AI providers", () => {
     await runStep({ ...kimi, baseUrl: "https://api.mistral.ai/v1" }, "k", "m", "s", history, []);
     expect(f.mock.calls[1][1].body).toContain("reasoning_content");
     expect(f.mock.calls[2][1].body).not.toContain("reasoning_content");
+  });
+
+  it("recognises whose key was pasted", () => {
+    expect(providerOfKey(" nvapi-x")).toBe("nvidia");
+    expect(providerOfKey("sk-or-x")).toBe("openrouter");
+    expect(providerOfKey("sk-x")).toBeNull();
   });
 
   it("names the provider when the key is rejected", async () => {
