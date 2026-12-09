@@ -1,6 +1,6 @@
 import "server-only";
 import { loadAiConfig } from "@/server/ai/agent";
-import { ProviderError, runStep } from "@/server/ai/providers";
+import { ProviderError, writeText } from "@/server/ai/providers";
 import type { EmailStep } from "@/server/db/schema";
 
 const SYSTEM = [
@@ -21,7 +21,7 @@ export async function writeSequence(orgId: string, userId: string, brief: string
   if (!ai) return { error: "Connect an AI provider first in Settings → AI assistant." };
   const n = Math.min(5, Math.max(1, count));
   try {
-    const r = await runStep(ai, ai.key, ai.model, SYSTEM, [{ role: "user", text: `Brief:\n${brief.trim()}\n\nWrite ${n} email${n > 1 ? "s" : ""}.` }], []);
+    const r = await writeText(ai, ai.key, ai.model, SYSTEM, `Brief:\n${brief.trim()}\n\nWrite ${n} email${n > 1 ? "s" : ""}.`);
     const m = r.text.match(/\{[\s\S]*\}/);
     const parsed = m ? (JSON.parse(m[0]) as { steps?: Partial<EmailStep>[] }) : {};
     const steps = (parsed.steps ?? [])

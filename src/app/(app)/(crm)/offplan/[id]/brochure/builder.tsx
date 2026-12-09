@@ -26,7 +26,7 @@ export function BrochureBuilder({
   shared,
   brand,
 }: {
-  brand: { logo: boolean; photo: string | null; profile: boolean; accent: string | null; design: BrochureDesign; ready: boolean; manager: boolean };
+  brand: { logo: string | null; photo: string | null; profile: boolean; accent: string | null; design: BrochureDesign; ready: boolean; manager: boolean };
   project: { id: number; name: string; photos: string[] };
   shared: { code: string; leadId: string | null; leadName: string | null; views: number; lastViewed: string | null; created: string }[];
   defaults: Me & { currency: "AED" | "USD" };
@@ -163,6 +163,21 @@ export function BrochureBuilder({
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
       <div className="space-y-5">
+        {brand.ready && (
+          <section className="card space-y-4 p-5">
+            <div>
+              <h2 className="font-semibold">Logo and photo</h2>
+              <p className="text-xs text-slate-500">Saved once and shown on every brochure.</p>
+            </div>
+            {brand.manager ? (
+              <ImageUpload kind="logo" src={brand.logo} label="Company logo" hint="For the whole company. PNG or JPG." />
+            ) : (
+              !brand.logo && <p className="text-xs text-slate-500">No company logo yet. Ask your manager to add it.</p>
+            )}
+            <ImageUpload kind="photo" src={brand.photo} label="Your profile photo" hint="A clear head-and-shoulders photo." />
+          </section>
+        )}
+
         <section className="card space-y-3 border-violet/30 p-5">
           <div>
             <h2 className="font-semibold">Generate the whole brochure with AI</h2>
@@ -185,7 +200,7 @@ export function BrochureBuilder({
             <input className="input" value={brief} maxLength={300} placeholder="e.g. they want to be near schools" onChange={(e) => setBrief(e.target.value)} />
           </Field>
           <button type="button" className="btn w-full bg-violet text-white hover:opacity-90" disabled={writing} onClick={write}>{writing ? "Writing… up to a minute" : copy.about ? "Generate again with AI" : "Generate with AI"}</button>
-          {ai?.error && <p className="text-sm text-coral-dark" role="alert">{ai.error}</p>}
+          {ai?.error && <p className="break-words text-sm text-coral-dark" role="alert">{ai.error}</p>}
           {ai?.ok && <p className="text-sm text-slate-600" role="status">{ai.ok}</p>}
         </section>
 
@@ -209,11 +224,6 @@ export function BrochureBuilder({
             <label className="flex items-center gap-2">Colour <input type="color" value={accent ?? DESIGNS[design].accent} onChange={(e) => setAccent(e.target.value)} className="h-8 w-12 rounded border border-line" /></label>
             {accent !== null && <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setAccent(null)}>Use the design&apos;s own</button>}
           </div>
-          {brand.ready && !brand.logo && brand.manager && (
-            <p className="rounded-lg bg-sand px-3 py-2 text-xs">
-              <Link href="/settings#brand" className="font-medium text-brand hover:underline">Add your company logo</Link> once, and every brochure uses it.
-            </p>
-          )}
         </section>
 
         <section className="card space-y-3 p-5">
@@ -221,7 +231,6 @@ export function BrochureBuilder({
             <h2 className="font-semibold">Your profile</h2>
             {brand.ready && <Link href="/profile" className="text-xs font-medium text-brand hover:underline">{brand.profile ? "Edit full profile" : "Add bio, languages and more"}</Link>}
           </div>
-          {brand.ready && <ImageUpload kind="photo" src={brand.photo} label="Profile photo" hint="Shown on every brochure you share." />}
           <Field label="Name on the brochure">
             <input className="input" value={me.name} onChange={(e) => setMe({ ...me, name: e.target.value })} />
           </Field>
@@ -357,7 +366,7 @@ export function BrochureBuilder({
         </div>
         <div className="overflow-hidden rounded-xl border border-line bg-white">
           {token ? (
-            <Preview key={brand.photo ?? ""} src={`/b/${token}?preview=1`} phone={phone} />
+            <Preview key={`${brand.logo} ${brand.photo}`} src={`/b/${token}?preview=1`} phone={phone} />
           ) : (
             <div className="flex h-96 items-center justify-center text-sm text-slate-500">Building your brochure…</div>
           )}

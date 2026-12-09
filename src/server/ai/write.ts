@@ -9,7 +9,7 @@ import { projectFacts } from "@/server/brochure-ai";
 import { keepTrustworthy, trustworthy } from "@/lib/brochure-design";
 import type { WriteKind } from "@/lib/ai-write";
 import { loadAiConfig } from "./agent";
-import { ProviderError, runStep, targetLabel } from "./providers";
+import { ProviderError, targetLabel, writeText } from "./providers";
 
 /** The "Generate with AI" buttons: one text field at a time, written from what is on screen. */
 
@@ -93,7 +93,7 @@ async function ask(s: Session, prompt: string): Promise<{ text: string } | { err
   const own = await loadAiConfig(s.org.id, s.user.id).catch(() => null);
   if (own) {
     try {
-      const r = await runStep(own, own.key, own.model, SYSTEM, [{ role: "user", text: prompt }], []);
+      const r = await writeText(own, own.key, own.model, SYSTEM, prompt);
       if (r.text.trim()) return { text: r.text };
       problem = `${targetLabel(own)} didn't return any text. Try again.`;
     } catch (e) {

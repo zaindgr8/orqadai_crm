@@ -31,7 +31,7 @@ export const targetLabel = (t: AiTarget) => t.providerName || PROVIDERS[t.provid
 const targetCompany = (t: AiTarget) => t.providerName || PROVIDERS[t.provider].company;
 
 export class ProviderError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(message: string, readonly status?: number, /** too busy or too slow right now, so another try may work */ readonly busy = false) {
     super(message);
   }
 }
@@ -75,7 +75,7 @@ export async function call(t: AiTarget, key: string, path: string, body?: unknow
     });
   } catch (e) {
     const timedOut = e instanceof Error && e.name === "TimeoutError";
-    throw new ProviderError(timedOut ? `${targetLabel(t)} took too long to answer. Try again.` : `Couldn't reach ${targetCompany(t)}. Check your connection and try again.`);
+    throw new ProviderError(timedOut ? `${targetLabel(t)} took too long to answer. Try again.` : `Couldn't reach ${targetCompany(t)}. Check your connection and try again.`, undefined, timedOut);
   }
   const text = await res.text();
   let json: Record<string, unknown> = {};
@@ -86,12 +86,13 @@ export async function call(t: AiTarget, key: string, path: string, body?: unknow
   }
   if (!res.ok) {
     const err = json.error as { message?: string } | string | undefined;
-    const detail = (typeof err === "string" ? err : err?.message) || text.slice(0, 200);
+    const detail = ((typeof err === "string" ? err : err?.message) || (typeof json.message === "string" ? json.message : "")).replace(/\{[\s\S]*$/, "").trim().slice(0, 160);
     const who = targetCompany(t);
     if (res.status === 401 || res.status === 403) throw new ProviderError(`${who} rejected the API key. Check it in Settings → AI assistant, and that you picked the provider the key came from.`, res.status);
     if (res.status === 429) throw new ProviderError(`${who} says the key is over its limit or out of credit. ${detail}`.trim(), 429);
     if (res.status === 404) throw new ProviderError(`${who} couldn't find that model. Pick another model in Settings → AI assistant.`, 404);
-    throw new ProviderError(`${who} returned an error (${res.status}): ${detail}`, res.status);
+    if (res.status >= 500) throw new ProviderError(`${who} is too busy right now. Wait a minute and try again, or pick another model in Settings → AI assistant.`, res.status, true);
+    throw new ProviderError(`${who} returned an error (${res.status})${detail ? `: ${detail}` : "."}`, res.status);
   }
   return json;
 }
@@ -133,10 +134,52 @@ export async function testModel(t: AiTarget, key: string, model: string) {
   await runStep(t, key, model, "Reply with the word OK.", [{ role: "user", text: "Are you there?" }], [ping]);
 }
 
-export async function runStep(t: AiTarget, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
+export async function runStep(t: AiTarget, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[], timeoutMs?: number): Promise<StepResult> {
   if (t.provider === "anthropic") return anthropicStep(key, model, system, history, tools);
   if (t.provider === "google") return geminiStep(key, model, system, history, tools);
-  return openAiStep(t, key, model, system, history, tools);
+  return openAiStep(t, key, model, system, history, tools, timeoutMs);
+}
+
+/** Quick, capable writers in NVIDIA's free catalogue, for when the chosen model's queue is full. */
+const NVIDIA_HOST = "https://integrate.api.nvidia.com";
+const STAND_INS = [/mistral-(large|medium|small)/, /glm-.*flash/, /minimax-.*flash/, /nemotron-.*lightning/];
+
+/**
+ * Write one piece of text. If the AI is busy it tries again, and on NVIDIA (where every model is on
+ * the same free key) it moves to another model rather than waiting in the queue.
+ */
+export async function writeText(t: AiTarget, key: string, model: string, system: string, prompt: string): Promise<{ text: string; model: string }> {
+  const history: ChatMsg[] = [{ role: "user", text: prompt }];
+  const nvidia = t.provider === "custom" && !!t.baseUrl?.startsWith(NVIDIA_HOST);
+  const deadline = Date.now() + 100_000;
+  const once = async (m: string, ms: number) => {
+    const r = await runStep(t, key, m, system, history, [], ms);
+    if (!r.text.trim()) throw new ProviderError(`${targetLabel(t)} didn't return any text. Try again.`, undefined, true);
+    return { text: r.text, model: m };
+  };
+  let first: ProviderError;
+  try {
+    return await once(model, nvidia ? 40_000 : 55_000);
+  } catch (e) {
+    if (!(e instanceof ProviderError && e.busy)) throw e;
+    first = e;
+  }
+  let next = [model];
+  if (nvidia) {
+    const all = await listModels(t, key).catch(() => []);
+    next = STAND_INS.map((re) => all.find((m) => re.test(m) && m !== model)).filter((m) => m !== undefined);
+  }
+  for (const m of next) {
+    const left = deadline - Date.now();
+    if (left < 8_000) break;
+    try {
+      return await once(m, Math.min(left, 35_000));
+    } catch (e) {
+      if (!(e instanceof ProviderError)) throw e;
+      if (e.status === 401 || e.status === 429) throw e;
+    }
+  }
+  throw first;
 }
 
 function parseResult(text: string): unknown {
@@ -177,7 +220,7 @@ async function anthropicStep(key: string, model: string, system: string, history
   };
 }
 
-async function openAiStep(t: AiTarget, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
+async function openAiStep(t: AiTarget, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[], timeoutMs?: number): Promise<StepResult> {
   const messages: Record<string, unknown>[] = [{ role: "system", content: system }];
   for (const m of history) {
     if (m.role === "user") messages.push({ role: "user", content: m.text });
@@ -198,7 +241,7 @@ async function openAiStep(t: AiTarget, key: string, model: string, system: strin
     model,
     messages,
     ...(tools.length ? { tools: tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.schema } })), tool_choice: "auto" } : {}),
-  })) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments?: string } }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  }, timeoutMs)) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments?: string } }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   const msg = j.choices?.[0]?.message;
   if (!msg) throw new ProviderError(`${targetLabel(t)} didn't return an answer. Try again.`);
   return {

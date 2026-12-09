@@ -3,7 +3,7 @@ import { z } from "zod";
 import { geminiConfigured, geminiJson } from "@/engage/lib/ai/gemini";
 import { keepTrustworthy, trustworthy, type BrochureCopy, type BrochureDesign } from "@/lib/brochure-design";
 import { loadAiConfig } from "./ai/agent";
-import { ProviderError, runStep, targetLabel } from "./ai/providers";
+import { ProviderError, targetLabel, writeText } from "./ai/providers";
 import { areaName, bedsLabel, handoverLabel, paymentPlanSummary, regionName, type ReellyDeveloper, type ReellyProjectDetail } from "./reelly";
 
 /** AI writes the brochure's words, from the project's own facts only. */
@@ -114,7 +114,7 @@ export async function writeBrochure(
   const own = await loadAiConfig(who.orgId, who.userId).catch(() => null);
   if (own) {
     try {
-      const r = await runStep(own, own.key, own.model, SYSTEM, [{ role: "user", text: prompt }], []);
+      const r = await writeText(own, own.key, own.model, SYSTEM, prompt);
       draft = parse(r.text);
       by = targetLabel(own);
     } catch (e) {

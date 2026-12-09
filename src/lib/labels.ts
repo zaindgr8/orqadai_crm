@@ -136,6 +136,7 @@ export function formatBudget(min: number | null, max: number | null, currency = 
 
 export function formatPhone(phone: string | null) {
   if (!phone) return "—";
+  phone = phone.replace(/\D/g, "");
   if (phone.startsWith("971") && phone.length === 12) {
     return `+971 ${phone.slice(3, 5)} ${phone.slice(5, 8)} ${phone.slice(8)}`;
   }

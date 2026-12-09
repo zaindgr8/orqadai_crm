@@ -78,7 +78,7 @@ export default async function BrochureBuilderPage({ params }: PageProps<"/offpla
       </div>
       <BrochureBuilder
         project={{ id: p.id, name: p.name, photos: projectGallery(p, 18) }}
-        brand={{ logo: !!brand.logo, photo: brand.photo, profile: !!brand.profile, accent: brand.accent, design: brand.design ?? "classic", ready: brand.ready, manager: canManage(session.user.role) }}
+        brand={{ logo: brand.logo?.url ?? null, photo: brand.photo, profile: !!brand.profile, accent: brand.accent, design: brand.design ?? "classic", ready: brand.ready, manager: canManage(session.user.role) }}
         defaults={{
           name: session.user.name,
           phone: session.user.phone ? formatPhone(session.user.phone) : "",

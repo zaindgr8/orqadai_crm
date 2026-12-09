@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanBaseUrl, providerOfKey } from "@/lib/ai-presets";
-import { listModels, ProviderError, runStep, type AiTarget } from "@/server/ai/providers";
+import { listModels, ProviderError, runStep, writeText, type AiTarget } from "@/server/ai/providers";
 
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "93.184.216.34" }] }));
 const kimi: AiTarget = { provider: "custom", providerName: "Kimi", baseUrl: "https://api.moonshot.ai/v1" };
@@ -40,6 +40,19 @@ describe("custom AI providers", () => {
     await runStep({ ...kimi, baseUrl: "https://api.mistral.ai/v1" }, "k", "m", "s", history, []);
     expect(f.mock.calls[1][1].body).toContain("reasoning_content");
     expect(f.mock.calls[2][1].body).not.toContain("reasoning_content");
+  });
+
+  it("moves to another NVIDIA model when the chosen one is overloaded, and never shows raw JSON", async () => {
+    const nvidia: AiTarget = { provider: "custom", providerName: "NVIDIA", baseUrl: "https://integrate.api.nvidia.com/v1" };
+    const busy = () => new Response(JSON.stringify({ message: "queue limit reached", type: "Overloaded", code: 503 }), { status: 503 });
+    let otherWorks = true;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "moonshotai/kimi-k3.1-pro" }, { id: "mistralai/mistral-large-4" }] }));
+      return otherWorks && JSON.parse(init.body as string).model.startsWith("mistralai") ? new Response(JSON.stringify({ choices: [{ message: { content: "Hello" } }] })) : busy();
+    }));
+    expect(await writeText(nvidia, "k", "moonshotai/kimi-k3.1-pro", "s", "p")).toEqual({ text: "Hello", model: "mistralai/mistral-large-4" });
+    otherWorks = false;
+    await expect(writeText(nvidia, "k", "moonshotai/kimi-k3.1-pro", "s", "p")).rejects.toThrow(/^NVIDIA is too busy right now[^{]*$/);
   });
 
   it("recognises whose key was pasted", () => {
