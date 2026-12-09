@@ -470,6 +470,21 @@ export const aiSettings = pgTable("ai_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A person's own AI key. It is used for them instead of the company's key. */
+export const aiUserSettings = pgTable("ai_user_settings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  provider: aiProviderEnum("provider").notNull(),
+  providerName: text("provider_name"),
+  baseUrl: text("base_url"),
+  model: text("model").notNull(),
+  /** AES-256-GCM: iv.tag.ciphertext, base64url. */
+  encryptedKey: text("encrypted_key").notNull(),
+  keyLast4: text("key_last4").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
 export const aiConversations = pgTable(
   "ai_conversations",
   {

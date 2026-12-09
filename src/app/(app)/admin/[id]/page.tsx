@@ -9,6 +9,8 @@ import { Initials } from "@/components/ui";
 import { approveOrgAction, setOrgProductAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
 import { PRODUCTS, type ProductKey } from "@/server/products";
 import { AddUserForm, PlanForm, ResetPasswordForm, SeoLimitForm } from "../forms";
+import { AiKeyForm } from "../../settings/ai-key-form";
+import { companyAi } from "@/server/ai/agent";
 import { spentThisMonth } from "@/server/seo/dataforseo";
 import { fmtDate, StatusPill } from "../ui";
 
@@ -23,7 +25,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
   const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, id)).limit(1);
   if (!org) notFound();
 
-  const [members, [usage], seoSpent] = await Promise.all([
+  const [members, [usage], seoSpent, ai] = await Promise.all([
     db.select().from(schema.users).where(eq(schema.users.orgId, id)).orderBy(asc(schema.users.createdAt)),
     db
       .select({
@@ -34,6 +36,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
       })
       .from(sql`(select 1) as one`),
     spentThisMonth(id),
+    companyAi(id),
   ]);
 
   const activeUsers = members.filter((m) => m.isActive).length;
@@ -123,6 +126,14 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
               <SeoLimitForm orgId={org.id} limit={org.seoMonthlyLimitUsd} />
             </div>
           )}
+        </section>
+
+        <section className="card p-6 lg:col-span-5">
+          <h2 className="text-lg font-bold">AI key</h2>
+          <p className="mb-4 mt-1 text-sm text-slate">
+            Assign the AI that everyone in this company uses for Nova. If you leave it empty, the company or each person can add their own key in Settings.
+          </p>
+          <AiKeyForm scope={`org:${org.id}`} current={ai && { provider: ai.provider, providerName: ai.providerName, baseUrl: ai.baseUrl, model: ai.model, keyLast4: ai.keyLast4, autoAct: ai.autoAct }} />
         </section>
 
         <section className="card p-6 lg:col-span-2">

@@ -33,12 +33,12 @@ const num = (v: unknown) => {
 };
 
 export async function readFormAAction(formData: FormData): Promise<FormAResult> {
-  const { org } = await requireUser();
+  const { org, user } = await requireUser();
   const file = formData.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Pick a Form A, title deed or permit (PDF or photo)." };
   if (!TYPES.includes(file.type)) return { error: "Use a PDF, JPG, PNG or WebP file." };
   if (file.size > 4 * 1024 * 1024) return { error: "That file is over 4 MB. Scan at a lower resolution or upload a photo." };
-  const ai = await loadAiConfig(org.id);
+  const ai = await loadAiConfig(org.id, user.id);
   if (!ai?.key) return { error: "Add your AI key in Settings → AI assistant first. Form A reading uses it." };
 
   let raw: Record<string, unknown>;

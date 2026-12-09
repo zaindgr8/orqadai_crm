@@ -15,9 +15,9 @@ const SYSTEM = [
   'Answer with JSON only: {"steps":[{"subject":"…","body":"…","delayDays":0}, …]}. The first delayDays is 0; later ones are days after the email before (3 to 5).',
 ].join("\n");
 
-/** Write a campaign's email steps from its brief, with the company's own AI key. */
-export async function writeSequence(orgId: string, brief: string, count: number): Promise<{ steps: EmailStep[] } | { error: string }> {
-  const ai = await loadAiConfig(orgId);
+/** Write a campaign's email steps from its brief, with the person's or company's AI key. */
+export async function writeSequence(orgId: string, userId: string, brief: string, count: number): Promise<{ steps: EmailStep[] } | { error: string }> {
+  const ai = await loadAiConfig(orgId, userId);
   if (!ai) return { error: "Connect an AI provider first in Settings → AI assistant." };
   const n = Math.min(5, Math.max(1, count));
   try {

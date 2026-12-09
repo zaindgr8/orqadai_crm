@@ -14,8 +14,8 @@ import { normalizePhone } from "@/lib/phone";
 /* ---------- AI helpers ---------- */
 
 /** Ask the company's AI for structured output by giving it one tool to call. */
-async function askAi(orgId: string, system: string, prompt: string, tool: { name: string; description: string; schema: Record<string, unknown> }) {
-  const cfg = await loadAiConfig(orgId);
+async function askAi(orgId: string, userId: string, system: string, prompt: string, tool: { name: string; description: string; schema: Record<string, unknown> }) {
+  const cfg = await loadAiConfig(orgId, userId);
   if (!cfg) return { unavailable: true as const };
   try {
     const step = await runStep(cfg, cfg.key, cfg.model, system, [{ role: "user", text: prompt }], [tool]);
@@ -33,7 +33,7 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s
 
 export async function aiAvailableAction() {
   const session = await requireUser();
-  const cfg = await loadAiConfig(session.org.id);
+  const cfg = await loadAiConfig(session.org.id, session.user.id);
   return !!cfg;
 }
 
@@ -47,6 +47,7 @@ export async function aiMapColumnsAction(headers: string[], sample: string[][]):
   }));
   const res = await askAi(
     session.org.id,
+    session.user.id,
     "You match spreadsheet columns from real estate lead lists (Dubai/UAE brokerages, portal exports, other CRMs) to CRM fields. " +
       "Fields: name, firstName, lastName, phone, email, purpose (buy/rent/sell/let), propertyType, bedrooms, area (community/location), " +
       "budget (a price or range in one column), budgetMin, budgetMax, source (where the lead came from), status (pipeline stage), agent (who it is assigned to), " +
@@ -101,6 +102,7 @@ export async function aiTidyRowsAction(rows: { line: number; cells: Record<strin
   }));
   const res = await askAi(
     session.org.id,
+    session.user.id,
     `You tidy real estate leads for a ${session.org.currency === "USD" ? "" : "UAE "}brokerage CRM. For each row, read every cell and extract what is stated or clearly implied: ` +
       "the person's proper name (fix casing; leave out titles like Mr; null if there is no real name), purpose (buy, rent, sell or let), propertyType (Apartment, Villa, Townhouse, Penthouse, Studio, Plot, Office, Retail or another short type), " +
       `bedrooms (studio = 0), area (the community, e.g. Dubai Marina, JVC → Jumeirah Village Circle), budgetMin/budgetMax as whole numbers in ${session.org.currency} (1.5M = 1500000; one figure is budgetMax), ` +

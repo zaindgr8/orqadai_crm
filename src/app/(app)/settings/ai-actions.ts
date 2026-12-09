@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/server/db";
-import { canManage, requireUser } from "@/server/auth";
-import { encryptSecret } from "@/server/ai/crypto";
-import { loadAiConfig } from "@/server/ai/agent";
+import { canManage, requirePlatformAdmin, requireUser } from "@/server/auth";
+import { decryptSecret, encryptSecret } from "@/server/ai/crypto";
+import { companyAi, personalAi } from "@/server/ai/agent";
 import { cleanBaseUrl } from "@/lib/ai-presets";
 import { listModels, pickDefaultModel, PROVIDERS, ProviderError, targetLabel, testModel, type AiTarget } from "@/server/ai/providers";
 
@@ -20,6 +20,23 @@ const keyField = z
   .transform((v) => v.replace(/\s+/g, ""))
   .optional();
 
+/** Whose key: the person's own, their company's, or a company picked in the admin panel. Checks they may change it. */
+type Owner = { kind: "me"; userId: string } | { kind: "company"; orgId: string; canAutoAct: boolean; userId: string };
+
+async function keyOwner(scope: unknown): Promise<Owner | null> {
+  if (typeof scope !== "string") return null;
+  const org = scope.match(/^org:([0-9a-f-]{36})$/i)?.[1];
+  if (org) {
+    const admin = await requirePlatformAdmin();
+    return { kind: "company", orgId: org, canAutoAct: false, userId: admin.user.id };
+  }
+  const { user, org: own } = await requireUser();
+  if (scope === "me") return { kind: "me", userId: user.id };
+  if (scope === "company" && canManage(user.role)) return { kind: "company", orgId: own.id, canAutoAct: user.role === "owner", userId: user.id };
+  return null;
+}
+const NOT_ALLOWED = "Only owners and managers can change the company key.";
+
 /** Read which AI the form is about. Returns a message when something is missing. */
 function readTarget(fd: FormData): AiTarget | string {
   const p = provider.safeParse(fd.get("provider"));
@@ -32,10 +49,10 @@ function readTarget(fd: FormData): AiTarget | string {
 }
 
 /** The typed key, or the saved one. A saved key is only ever sent to the address it was saved for. */
-async function keyFor(orgId: string, t: AiTarget, typed?: string) {
+async function keyFor(o: Owner, t: AiTarget, typed?: string) {
   if (typed) return typed;
-  const cfg = await loadAiConfig(orgId).catch(() => null);
-  return cfg && cfg.provider === t.provider && (cfg.baseUrl ?? null) === (t.baseUrl ?? null) ? cfg.key : null;
+  const cfg = o.kind === "me" ? await personalAi(o.userId) : await companyAi(o.orgId);
+  return cfg && cfg.provider === t.provider && (cfg.baseUrl ?? null) === (t.baseUrl ?? null) ? decryptSecret(cfg.encryptedKey) : null;
 }
 
 const needKey = (t: AiTarget) => `Paste your ${t.providerName || PROVIDERS[t.provider].company} API key.`;
@@ -44,12 +61,12 @@ const problem = (e: unknown) => (e instanceof ProviderError ? e.message : "Could
 /** Check a key with the provider and list the models it can use. Nothing is saved. */
 export async function checkAiKeyAction(_: AiKeyState, formData: FormData): Promise<AiKeyState> {
   const choice = String(formData.get("choice") ?? "");
-  const session = await requireUser();
-  if (!canManage(session.user.role)) return { choice, error: "Only owners and managers can set up the AI assistant." };
+  const owner = await keyOwner(formData.get("scope"));
+  if (!owner) return { choice, error: NOT_ALLOWED };
   const t = readTarget(formData);
   if (typeof t === "string") return { choice, error: t };
   const typed = keyField.safeParse(formData.get("key") ?? undefined);
-  const key = typed.success ? await keyFor(session.org.id, t, typed.data) : null;
+  const key = typed.success ? await keyFor(owner, t, typed.data) : null;
   if (!key) return { choice, error: needKey(t) };
   try {
     const models = await listModels(t, key);
@@ -67,14 +84,14 @@ const SaveForm = z.object({ model: z.string().trim().min(1, "Pick a model").max(
 
 export async function saveAiSettingsAction(_: AiKeyState, formData: FormData): Promise<AiKeyState> {
   const choice = String(formData.get("choice") ?? "");
-  const session = await requireUser();
-  if (!canManage(session.user.role)) return { choice, error: "Only owners and managers can set up the AI assistant." };
+  const owner = await keyOwner(formData.get("scope"));
+  if (!owner) return { choice, error: NOT_ALLOWED };
   const t = readTarget(formData);
   if (typeof t === "string") return { choice, error: t };
   const parsed = SaveForm.safeParse({ model: formData.get("model"), key: formData.get("key") ?? undefined });
   if (!parsed.success) return { choice, error: parsed.error.issues[0]?.message ?? "Check the form." };
   const { model } = parsed.data;
-  const key = await keyFor(session.org.id, t, parsed.data.key);
+  const key = await keyFor(owner, t, parsed.data.key);
   if (!key) return { choice, error: needKey(t) };
   try {
     if (t.provider === "custom") await testModel(t, key, model);
@@ -83,18 +100,28 @@ export async function saveAiSettingsAction(_: AiKeyState, formData: FormData): P
     return { choice, error: t.provider === "custom" ? `${targetLabel(t)} test failed. ${problem(e)}` : problem(e) };
   }
 
-  const [current] = await db.select({ autoAct: schema.aiSettings.autoAct }).from(schema.aiSettings).where(eq(schema.aiSettings.orgId, session.org.id)).limit(1);
-  const autoAct = session.user.role === "owner" ? formData.get("autoAct") === "on" : (current?.autoAct ?? false);
-  const values = { provider: t.provider, providerName: t.providerName ?? null, baseUrl: t.baseUrl ?? null, model, encryptedKey: encryptSecret(key), keyLast4: key.slice(-4), autoAct, updatedById: session.user.id, updatedAt: new Date() };
-  await db.insert(schema.aiSettings).values({ orgId: session.org.id, ...values }).onConflictDoUpdate({ target: schema.aiSettings.orgId, set: values });
-  revalidatePath("/settings");
-  revalidatePath("/assistant");
+  const values = { provider: t.provider, providerName: t.providerName ?? null, baseUrl: t.baseUrl ?? null, model, encryptedKey: encryptSecret(key), keyLast4: key.slice(-4), updatedAt: new Date() };
+  if (owner.kind === "me") {
+    await db.insert(schema.aiUserSettings).values({ userId: owner.userId, ...values }).onConflictDoUpdate({ target: schema.aiUserSettings.userId, set: values });
+  } else {
+    // Only the company's owner decides whether Nova may act without a Confirm card.
+    const set = { ...values, updatedById: owner.userId, ...(owner.canAutoAct ? { autoAct: formData.get("autoAct") === "on" } : {}) };
+    await db.insert(schema.aiSettings).values({ orgId: owner.orgId, ...set }).onConflictDoUpdate({ target: schema.aiSettings.orgId, set });
+  }
+  refresh(owner);
   return { choice, model, saved: true };
 }
 
-export async function removeAiSettingsAction() {
-  const session = await requireUser();
-  if (!canManage(session.user.role)) return;
-  await db.delete(schema.aiSettings).where(eq(schema.aiSettings.orgId, session.org.id));
+export async function removeAiSettingsAction(scope: string) {
+  const owner = await keyOwner(scope);
+  if (!owner) return;
+  if (owner.kind === "me") await db.delete(schema.aiUserSettings).where(eq(schema.aiUserSettings.userId, owner.userId));
+  else await db.delete(schema.aiSettings).where(eq(schema.aiSettings.orgId, owner.orgId));
+  refresh(owner);
+}
+
+function refresh(o: Owner) {
   revalidatePath("/settings");
+  revalidatePath("/assistant");
+  if (o.kind === "company") revalidatePath(`/admin/${o.orgId}`);
 }

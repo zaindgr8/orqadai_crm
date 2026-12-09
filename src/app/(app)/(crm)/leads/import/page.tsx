@@ -13,7 +13,7 @@ export default async function ImportLeadsPage() {
   const session = await requireUser();
   const manager = canManage(session.user.role);
   const [ai, agents] = await Promise.all([
-    loadAiConfig(session.org.id).catch(() => null),
+    loadAiConfig(session.org.id, session.user.id).catch(() => null),
     manager
       ? db
           .select({ id: schema.users.id, name: schema.users.name })

@@ -160,7 +160,7 @@ export async function writeWithAiAction(brief: string, count: number): Promise<{
   let s;
   try { s = await requireEmail(); } catch (e) { return { error: (e as Error).message }; }
   if (brief.trim().length < 15) return { error: "Write a sentence or two in the brief first: what you offer, and to whom." };
-  const r = await writeSequence(s.org.id, brief, count);
+  const r = await writeSequence(s.org.id, s.user.id, brief, count);
   return "error" in r ? { error: r.error } : { steps: r.steps };
 }
 

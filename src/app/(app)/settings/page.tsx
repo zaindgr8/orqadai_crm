@@ -9,6 +9,8 @@ import { toggleRoutingAction } from "../actions";
 import { TeamForm } from "./team-form";
 import { AiAssistant } from "./ai-assistant";
 import { AiKeyForm } from "./ai-key-form";
+import { companyAi, personalAi } from "@/server/ai/agent";
+import { targetLabel } from "@/server/ai/providers";
 import { RotationForm, type RotationValues } from "./rotation-form";
 import { AccountForms } from "./account-form";
 import { formatPhone } from "@/lib/labels";
@@ -45,11 +47,8 @@ export default async function SettingsPage() {
     .where(and(eq(schema.apiTokens.userId, session.user.id), isNull(schema.apiTokens.revokedAt)))
     .orderBy(desc(schema.apiTokens.createdAt));
 
-  const [ai] = await db
-    .select({ provider: schema.aiSettings.provider, providerName: schema.aiSettings.providerName, baseUrl: schema.aiSettings.baseUrl, model: schema.aiSettings.model, keyLast4: schema.aiSettings.keyLast4, autoAct: schema.aiSettings.autoAct, updatedAt: schema.aiSettings.updatedAt })
-    .from(schema.aiSettings)
-    .where(eq(schema.aiSettings.orgId, session.org.id))
-    .limit(1);
+  const pick = (r: Omit<schema.AiSettings, "orgId" | "autoAct" | "encryptedKey" | "updatedById" | "updatedAt">) => ({ provider: r.provider, providerName: r.providerName, baseUrl: r.baseUrl, model: r.model, keyLast4: r.keyLast4 });
+  const [company, mine] = await Promise.all([companyAi(session.org.id), personalAi(session.user.id)]);
 
   const [rot] = await db.select().from(schema.leadRotation).where(eq(schema.leadRotation.orgId, session.org.id)).limit(1);
   const rotation: RotationValues = {
@@ -188,13 +187,21 @@ export default async function SettingsPage() {
         <h2 className="font-semibold">AI assistant</h2>
         <p className="mb-4 max-w-2xl text-xs text-slate-500">
           Chat with Nova, your AI sales teammate, using your own Claude, ChatGPT, Gemini, Kimi, DeepSeek or any other AI key. It answers questions about leads, listings and reports, and does the work for you:
-          logs calls, books site visits, adds listings and more. Everyone in your team uses the company key, and each person only sees what they can see in Orqad AI CRM.
+          logs calls, books site visits, adds listings and more. Your team shares the company key, and anyone can use their own instead. Each person only sees what they can see in Orqad AI CRM.
         </p>
-        <AiKeyForm
-          current={ai ? { ...ai, updatedAt: ai.updatedAt.toISOString() } : null}
-          canEdit={manager}
-          isOwner={session.user.role === "owner"}
-        />
+        <h3 className="mb-2 text-sm font-semibold">Company key</h3>
+        {manager ? (
+          <AiKeyForm scope="company" current={company && { ...pick(company), autoAct: company.autoAct }} isOwner={session.user.role === "owner"} />
+        ) : (
+          <p className="text-sm text-slate-600">
+            {company ? <>Your company uses <b>{targetLabel(company)}</b> ({company.model}).</> : "Your company hasn't added a key yet. You can add your own below."}
+          </p>
+        )}
+        <div className="mt-5 border-t border-line pt-5">
+          <h3 className="text-sm font-semibold">Your own key</h3>
+          <p className="mb-3 text-xs text-slate-500">Only you use it, instead of the company key. Remove it any time to go back.</p>
+          <AiKeyForm scope="me" current={mine && pick(mine)} optional={manager || !!company} />
+        </div>
       </section>
 
       <section id="ai-connector" className="card mt-6 scroll-mt-6 p-5">

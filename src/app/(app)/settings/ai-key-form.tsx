@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useId, useState } from "react";
 import { AI_PRESETS } from "@/lib/ai-presets";
 import { checkAiKeyAction, removeAiSettingsAction, saveAiSettingsAction } from "./ai-actions";
 
@@ -22,12 +22,14 @@ function optionFor(c: NonNullable<CurrentAi>) {
 }
 const labelOf = (c: NonNullable<CurrentAi>) => c.providerName || OPTIONS.find((o) => o.id === c.provider)?.label;
 
-export type CurrentAi = { provider: Provider; providerName: string | null; baseUrl: string | null; model: string; keyLast4: string; autoAct: boolean; updatedAt: string } | null;
+export type CurrentAi = { provider: Provider; providerName: string | null; baseUrl: string | null; model: string; keyLast4: string; autoAct?: boolean } | null;
 
-export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; canEdit: boolean; isOwner: boolean }) {
+/** scope: "me" (a personal key), "company", or "org:<id>" from the admin panel. The server checks it again. */
+export function AiKeyForm({ current, scope, isOwner = false, optional = false }: { current: CurrentAi; scope: string; isOwner?: boolean; optional?: boolean }) {
+  const uid = useId();
   const [provider, setProvider] = useState(current ? optionFor(current) : "anthropic");
   const [checked, check, checking] = useActionState(checkAiKeyAction, undefined);
-  const [editing, setEditing] = useState(!current);
+  const [editing, setEditing] = useState(!current && !optional);
   const [saved, save, saving] = useActionState(async (prev: Awaited<ReturnType<typeof saveAiSettingsAction>>, fd: FormData) => {
     const r = await saveAiSettingsAction(prev, fd);
     if (r?.saved) setEditing(false);
@@ -47,6 +49,7 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
   const checkedHere = checked?.choice === choice;
   const data = () => {
     const f = new FormData();
+    f.set("scope", scope);
     f.set("provider", opt.provider);
     f.set("choice", choice);
     if (custom) {
@@ -61,14 +64,8 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
   const models = checkedHere ? checked?.models : undefined;
   const sameAsCurrent = !!current && optionFor(current) === provider && (!other || current.baseUrl === otherUrl.trim());
 
-  if (!canEdit) {
-    return current ? (
-      <p className="text-sm text-slate-600">
-        Using <b>{labelOf(current)}</b> ({current.model}). Open the assistant from the menu or the button at the bottom right.
-      </p>
-    ) : (
-      <p className="text-sm text-slate-500">Not set up yet. Ask your company owner to add an AI key here.</p>
-    );
+  if (!current && !editing) {
+    return <button type="button" onClick={() => setEditing(true)} className="btn-secondary h-9 px-3 text-sm">{scope === "me" ? "Add my own key" : "Add a key"}</button>;
   }
 
   if (current && !editing) {
@@ -79,13 +76,13 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
             <b>{labelOf(current)}</b> · {current.model}
           </p>
           <p className="text-xs text-slate-500">
-            Key ending {current.keyLast4} · {current.autoAct ? "acts without asking" : "asks you to confirm before changing anything"}
+            Key ending {current.keyLast4}{current.autoAct === undefined ? "" : current.autoAct ? " · acts without asking" : " · asks to confirm before changing anything"}
           </p>
-          {saved?.saved && <p className="mt-1 text-xs font-medium text-brand-dark">Saved ✓ The assistant is ready. Open it from the menu or the button at the bottom right.</p>}
+          {saved?.saved && <p className="mt-1 text-xs font-medium text-brand-dark">Saved ✓ The assistant is ready.</p>}
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => setEditing(true)} className="btn-secondary h-8 px-3 text-xs">Change</button>
-          <form action={removeAiSettingsAction}>
+          <form action={removeAiSettingsAction.bind(null, scope)}>
             <button className="h-8 px-2 text-xs text-coral-dark hover:underline">Remove key</button>
           </form>
         </div>
@@ -102,7 +99,7 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
             <label key={o.id} className={`cursor-pointer rounded-lg border p-3 text-sm ${provider === o.id ? "border-brand bg-mint-soft/40" : "border-line hover:border-brand"}`}>
               <input
                 type="radio"
-                name="provider"
+                name={`${uid}-provider`}
                 value={o.id}
                 checked={provider === o.id}
                 onChange={() => {
@@ -122,13 +119,13 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
       {other && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label" htmlFor="ai-name">Provider name</label>
-            <input id="ai-name" value={otherName} onChange={(e) => setOtherName(e.target.value)} maxLength={40} placeholder="e.g. Together AI" className="input" />
+            <label className="label" htmlFor={`${uid}-ai-name`}>Provider name</label>
+            <input id={`${uid}-ai-name`} value={otherName} onChange={(e) => setOtherName(e.target.value)} maxLength={40} placeholder="e.g. Together AI" className="input" />
           </div>
           <div>
-            <label className="label" htmlFor="ai-url">API address (base URL)</label>
+            <label className="label" htmlFor={`${uid}-ai-url`}>API address (base URL)</label>
             <input
-              id="ai-url"
+              id={`${uid}-ai-url`}
               type="url"
               value={otherUrl}
               onChange={(e) => {
@@ -144,9 +141,9 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
       )}
 
       <div>
-        <label className="label" htmlFor="ai-key">{other ? "" : `${custom ? opt.label : opt.company} `}API key</label>
+        <label className="label" htmlFor={`${uid}-ai-key`}>{other ? "" : `${custom ? opt.label : opt.company} `}API key</label>
         <input
-          id="ai-key"
+          id={`${uid}-ai-key`}
           name="key"
           type="password"
           value={key}
@@ -162,7 +159,7 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
               <a href={opt.url} target="_blank" rel="noreferrer" className="text-brand hover:underline">{opt.url.replace(/^https:\/\//, "")}</a>.{" "}
             </>
           )}
-          Your company pays {other ? "the provider" : custom ? opt.label : opt.company} directly for what the assistant uses. The key is
+          {scope === "me" ? "You pay" : "The key's owner pays"} {other ? "the provider" : custom ? opt.label : opt.company} directly for what the assistant uses. The key is
           stored encrypted and never shown again.
         </p>
       </div>
@@ -170,17 +167,20 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
       <button type="button" onClick={() => startTransition(() => check(data()))} disabled={checking} className="btn-secondary h-9 px-3 text-sm">
         {checking ? "Checking…" : models ? "Check again" : "Check key and load models"}
       </button>
+      {!models && (current || optional) && (
+        <button type="button" onClick={() => setEditing(false)} className="ml-3 text-sm text-slate-500 hover:underline">Cancel</button>
+      )}
       {checked?.error && checkedHere && <p className="text-sm text-coral-dark">{checked.error}</p>}
 
       {models && (
         <div className="space-y-4 rounded-lg border border-mint bg-mint-soft/30 p-3">
           <p className="text-sm font-medium text-brand-dark">{models.length ? `${custom ? "Connected" : "Key works"} ✓ · ${models.length} models available` : "This provider doesn't list its models. Type the model name from its documentation."}</p>
           <div>
-            <label className="label" htmlFor="ai-model">Model</label>
+            <label className="label" htmlFor={`${uid}-ai-model`}>Model</label>
             {custom ? (
               <>
-                <input id="ai-model" list="ai-models" value={modelPick ?? checked?.model ?? ""} onChange={(e) => setModelPick(e.target.value)} placeholder="Type or pick a model" className="input" />
-                <datalist id="ai-models">
+                <input id={`${uid}-ai-model`} list={`${uid}-ai-models`} value={modelPick ?? checked?.model ?? ""} onChange={(e) => setModelPick(e.target.value)} placeholder="Type or pick a model" className="input" />
+                <datalist id={`${uid}-ai-models`}>
                   {models.map((m) => (
                     <option key={m} value={m} />
                   ))}
@@ -189,7 +189,7 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
               </>
             ) : (
               <>
-            <select id="ai-model" name="model" value={modelPick ?? checked?.model ?? ""} onChange={(e) => setModelPick(e.target.value)} className="input">
+            <select id={`${uid}-ai-model`} name="model" value={modelPick ?? checked?.model ?? ""} onChange={(e) => setModelPick(e.target.value)} className="input">
               {models.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
@@ -209,7 +209,7 @@ export function AiKeyForm({ current, canEdit, isOwner }: { current: CurrentAi; c
           )}
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => startTransition(() => save(data()))} disabled={saving} className="btn-primary h-9 px-4 text-sm">{saving ? "Saving…" : "Save"}</button>
-            {current && (
+            {(current || optional) && (
               <button type="button" onClick={() => setEditing(false)} className="text-sm text-slate-500 hover:underline">Cancel</button>
             )}
           </div>

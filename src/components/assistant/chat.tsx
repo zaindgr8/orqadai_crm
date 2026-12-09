@@ -11,7 +11,7 @@ type Item =
   | { kind: "confirm"; actions: Action[]; decision: "pending" | "approved" | "declined" }
   | { kind: "error"; text: string };
 
-export type AssistantStatus = { configured: boolean; provider: string | null; model: string | null; canSetUp: boolean };
+export type AssistantStatus = { configured: boolean; provider: string | null; model: string | null };
 export type ChatContext = { type: "lead" | "listing" | "project"; id: string } | null;
 
 const SUGGESTIONS = [
@@ -247,11 +247,9 @@ export function AssistantChat({
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="font-display text-lg font-bold">Set up your AI assistant</p>
         <p className="max-w-sm text-sm text-slate-500">
-          {status.canSetUp
-            ? "Add your company's Claude, ChatGPT, Gemini, Kimi, DeepSeek or any other AI key. It takes a minute."
-            : "Ask your company owner to add an AI key in Settings → AI assistant."}
+          Add your own Claude, ChatGPT, Gemini, Kimi, DeepSeek or any other AI key. It takes a minute.
         </p>
-        {status.canSetUp && <Link href="/settings#ai-assistant" className="btn-primary h-9 px-4 text-sm">Add an AI key</Link>}
+        <Link href="/settings#ai-assistant" className="btn-primary h-9 px-4 text-sm">Add an AI key</Link>
       </div>
     );
   }

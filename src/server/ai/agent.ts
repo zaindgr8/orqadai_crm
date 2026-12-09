@@ -75,11 +75,37 @@ export function toDisplay(rows: Row[]): DisplayItem[] {
   return out;
 }
 
-/** Load the company's provider settings and decrypt the key. */
-export async function loadAiConfig(orgId: string) {
-  const [cfg] = await db.select().from(schema.aiSettings).where(eq(schema.aiSettings.orgId, orgId)).limit(1);
-  if (!cfg) return null;
-  return { ...cfg, key: decryptSecret(cfg.encryptedKey) };
+/** The company's AI key: set by its owner or a manager, or assigned from the admin panel. */
+export async function companyAi(orgId: string) {
+  const [row] = await db.select().from(schema.aiSettings).where(eq(schema.aiSettings.orgId, orgId)).limit(1);
+  return row ?? null;
+}
+
+/** A person's own AI key, if they added one. */
+export async function personalAi(userId: string) {
+  const [row] = await db.select().from(schema.aiUserSettings).where(eq(schema.aiUserSettings.userId, userId)).limit(1)
+    // Before migration 0016 has run there are no personal keys, so fall back to the company's.
+    .catch((e: { cause?: { code?: string } }) => {
+      if (e.cause?.code === "42P01") return [];
+      throw e;
+    });
+  return row ?? null;
+}
+
+/**
+ * The AI this person uses: their own key if they added one, otherwise the company's.
+ * Acting without a Confirm card is always the company owner's choice.
+ */
+export async function aiSettingsFor(orgId: string, userId: string) {
+  const [mine, company] = await Promise.all([personalAi(userId), companyAi(orgId)]);
+  const row = mine ?? company;
+  return row ? { ...row, autoAct: company?.autoAct ?? false, own: !!mine } : null;
+}
+
+/** The same, with the key decrypted. */
+export async function loadAiConfig(orgId: string, userId: string) {
+  const cfg = await aiSettingsFor(orgId, userId);
+  return cfg ? { ...cfg, key: decryptSecret(cfg.encryptedKey) } : null;
 }
 
 async function contextLine(s: McpSession, ctx: AssistantContext) {
@@ -162,9 +188,9 @@ async function describe(s: McpSession, call: ToolCall): Promise<ActionSummary> {
  * and yield progress events. Everything is saved, so the chat can be reopened later.
  */
 export async function* runAssistant(s: McpSession, input: AssistantInput): AsyncGenerator<AssistantEvent> {
-  const cfg = await loadAiConfig(s.org.id).catch(() => null);
+  const cfg = await loadAiConfig(s.org.id, s.user.id).catch(() => null);
   if (!cfg) {
-    yield { type: "error", message: canSetUp(s) ? "Add your AI key in Settings → AI assistant to start." : "The AI assistant isn't set up yet. Ask your company owner to add an AI key in Settings." };
+    yield { type: "error", message: "Add an AI key in Settings → AI assistant to start." };
     return;
   }
 
@@ -291,8 +317,4 @@ export async function* runAssistant(s: McpSession, input: AssistantInput): Async
   }
   await db.update(schema.aiConversations).set({ updatedAt: new Date() }).where(eq(schema.aiConversations.id, conv));
   yield { type: "done" };
-}
-
-function canSetUp(s: McpSession) {
-  return s.user.role === "owner" || s.user.role === "manager";
 }
