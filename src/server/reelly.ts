@@ -1,4 +1,6 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { unstable_cache } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "./db";
 import { decryptSecret } from "./ai/crypto";
@@ -11,7 +13,7 @@ import { decryptSecret } from "./ai/crypto";
 const BASE = "https://api-reelly.up.railway.app/api/v2/clients";
 const HOUR = 3600;
 
-export type ReellyMedia = { url: string } | null;
+export type ReellyMedia = { url: string; metadata?: { width?: number; height?: number } | null } | null;
 export type ReellyLocation = {
   region: string | null;
   district: string | null;
@@ -53,7 +55,9 @@ export type ReellyProject = {
 
 export type ReellyPaymentStep = { name: string; percentage: number | null; fixed_amount: number | null; stage_type: string | null; children?: ReellyPaymentStep[] };
 export type ReellyProjectDetail = ReellyProject & {
-  project_amenities: { name?: string; amenity?: { name?: string } }[] | null;
+  project_amenities: { name?: string; icon?: ReellyMedia; amenity?: { name?: string; icon?: ReellyMedia } }[] | null;
+  construction_start_date: string | null;
+  building_count: number | null;
   project_map_points: { map_point_name: string; distance: number | null; time: number | null }[] | null;
   readiness_progress: number | null;
   service_charge: string | null;
@@ -66,6 +70,7 @@ export type ReellyProjectDetail = ReellyProject & {
     from_size_sqft: number | null;
     to_size_sqft: number | null;
     unit_type?: string | null;
+    layout?: { image: ReellyMedia }[] | null;
   }[] | null;
   floor_plans: { name: string | null; file: string }[] | null;
   marketing_brochure: string | null;
@@ -132,6 +137,29 @@ export async function reellyCatalogue(key: string): Promise<ReellyProject[]> {
 
 export async function reellyProject(key: string, id: number) {
   return call<ReellyProjectDetail>(key, `/projects/${id}?preferred_currency=AED`);
+}
+
+export type ReellyDeveloper = { name: string; website: string | null; description: string | null; logo: string | null };
+
+/**
+ * A developer's logo and profile, matched by name. Reelly only offers the whole list (too big
+ * to cache as is), so just this developer's entry is kept, for a day.
+ */
+export async function reellyDeveloper(key: string, name: string | null): Promise<ReellyDeveloper | null> {
+  const want = name?.trim().toLowerCase();
+  if (!want) return null;
+  const get = unstable_cache(
+    async () => {
+      const res = await fetch(`${BASE}/developers`, { headers: { "X-API-Key": key, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) throw new Error(`Reelly developers: ${res.status}`);
+      const all = (await res.json()) as { name: string; website: string | null; description: string | null; logo: ReellyMedia }[];
+      const d = all.find((x) => x.name?.trim().toLowerCase() === want);
+      return d ? { name: d.name.trim(), website: d.website, description: d.description, logo: d.logo?.url ?? null } : null;
+    },
+    ["reelly-developer", createHash("sha256").update(key).digest("base64url").slice(0, 16), want],
+    { revalidate: 24 * HOUR },
+  );
+  return get().catch(() => null);
 }
 
 /** Cheap check used when a company saves its key. */

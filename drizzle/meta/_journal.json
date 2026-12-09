@@ -120,6 +120,13 @@
       "when": 1796837875754,
       "tag": "0016_personal_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796853657033,
+      "tag": "0017_brand",
+      "breakpoints": true
     }
   ]
 }

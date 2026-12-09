@@ -4,6 +4,7 @@ import { useActionState, useRef } from "react";
 import { addUnitAction, saveProjectAction } from "@/app/(app)/inventory-actions";
 import { PROJECT_STATUS_LABELS } from "@/lib/labels";
 import type { Project } from "@/server/db/schema";
+import { AiFill } from "@/components/ai-fill";
 
 export function ProjectForm({ project }: { project: Project | null }) {
   const [state, action, pending] = useActionState(saveProjectAction.bind(null, project?.id ?? null), undefined);
@@ -43,7 +44,10 @@ export function ProjectForm({ project }: { project: Project | null }) {
         </div>
       </div>
       <div>
-        <label className="label" htmlFor="description">Notes for agents</label>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <label className="label" htmlFor="description">Notes for agents</label>
+          <AiFill kind="project_notes" target="description" />
+        </div>
         <textarea id="description" name="description" rows={4} defaultValue={p?.description ?? ""} placeholder="Amenities, selling points, commission, brochure link…" className="input" />
       </div>
       {state?.error && <p className="text-sm text-coral-dark">{state.error}</p>}

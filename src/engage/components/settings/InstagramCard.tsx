@@ -4,6 +4,7 @@ import { AlertTriangle, Check, CheckCircle2, Copy, Loader2, MessageCircleHeart, 
 import { api } from "@/engage/lib/whatsapp/client";
 import type { InstagramAccount } from "@/engage/lib/tenant/types";
 import type { CommentRule, Settings } from "@/engage/lib/whatsapp/types";
+import { AiFill } from "@/components/ai-fill";
 
 type Status = {
   appConfigured: boolean;
@@ -143,10 +144,12 @@ export default function InstagramCard({ canManage }: { canManage: boolean }) {
                     <textarea className="input min-h-16" disabled={!canManage} value={r.dm} maxLength={1000} placeholder="Hey! Thanks for the comment. Here's what you asked for: … What's your business, by the way?"
                       onChange={(e) => setRule(r.id, { dm: e.target.value })} />
                   </label>
+                  {canManage && <AiFill kind="instagram_dm" value={r.dm} onText={(t) => setRule(r.id, { dm: t })} fields={{ Keywords: r.keywords.join(", ") }} className="mt-1" />}
                   <label className="mt-2 block">
                     <span className="mb-1 block text-[11px] font-medium text-ink-2">Public reply under their comment (optional)</span>
                     <input className="input" disabled={!canManage} value={r.publicReply ?? ""} placeholder="Sent you a DM 📩" onChange={(e) => setRule(r.id, { publicReply: e.target.value })} />
                   </label>
+                  {canManage && <AiFill kind="instagram_reply" value={r.publicReply ?? ""} onText={(t) => setRule(r.id, { publicReply: t })} className="mt-1" />}
                 </div>
               ))}
             </div>

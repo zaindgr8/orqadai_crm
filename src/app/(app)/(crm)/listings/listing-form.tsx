@@ -5,6 +5,7 @@ import { saveListingAction } from "@/app/(app)/inventory-actions";
 import { LISTING_STATUS_LABELS } from "@/lib/labels";
 import type { Listing } from "@/server/db/schema";
 import { FormAButton } from "./form-a-button";
+import { AiFill } from "@/components/ai-fill";
 
 const TYPES = ["Apartment", "Villa", "Townhouse", "Penthouse", "Studio", "Duplex", "Plot", "Office", "Retail", "Warehouse"];
 
@@ -26,7 +27,10 @@ export function ListingForm({
     <form ref={formRef} action={action} className="card space-y-5 p-6">
       <FormAButton formRef={formRef} />
       <div>
-        <label className="label" htmlFor="title">Title</label>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <label className="label" htmlFor="title">Title</label>
+          <AiFill kind="listing_title" target="title" />
+        </div>
         <input id="title" name="title" required defaultValue={v?.title ?? ""} placeholder="e.g. Marina view 2-bed, high floor" className="input" />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
@@ -96,7 +100,10 @@ export function ListingForm({
         </div>
       </div>
       <div>
-        <label className="label" htmlFor="description">Description</label>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <label className="label" htmlFor="description">Description</label>
+          <AiFill kind="listing_description" target="description" />
+        </div>
         <textarea id="description" name="description" rows={5} defaultValue={v?.description ?? ""} placeholder="Views, floor, furnishing, parking, service charge, availability…" className="input" />
       </div>
       {state?.error && <p className="text-sm text-coral-dark">{state.error}</p>}

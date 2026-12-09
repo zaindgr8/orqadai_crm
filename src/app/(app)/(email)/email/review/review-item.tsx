@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { approveEmailAction, skipEmailAction } from "../actions";
+import { AiFill } from "@/components/ai-fill";
 
 /** One email waiting for a person's OK: read it, change it if needed, approve or skip. */
 export function ReviewItem(p: { id: string; to: string; campaign: string; step: number; subject: string; body: string; canEdit: boolean }) {
@@ -21,6 +22,7 @@ export function ReviewItem(p: { id: string; to: string; campaign: string; step: 
         <div className="mt-3 space-y-2">
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className="input" />
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} className="input" />
+          <AiFill kind="email_body" value={body} onText={setBody} fields={{ Subject: subject, Campaign: p.campaign }} />
         </div>
       ) : (
         <>

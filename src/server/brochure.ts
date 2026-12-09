@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "./db";
+import type { BrochureCopy, BrochureDesign } from "@/lib/brochure-design";
 
 /**
  * Agent-branded brochures. Shared links are short codes (/b/{code}) backed by the brochures
@@ -9,12 +10,17 @@ import { db, schema } from "./db";
  * the builder uses signed tokens instead (/b/{token}), so typing never creates rows.
  */
 export const SECTIONS = {
-  g: "Photo gallery",
-  k: "Key facts and prices",
-  p: "Payment plan",
-  u: "Unit types and prices",
-  l: "Location and nearby",
+  k: "Key facts and timeline",
+  h: "Why this project (written by AI)",
   a: "About the project",
+  g: "Photo gallery",
+  m: "Amenities",
+  u: "Prices and floor plans",
+  p: "Payment plan",
+  l: "Location and nearby",
+  n: "Masterplan",
+  d: "About the developer",
+  y: "About you (your agent profile)",
 } as const;
 export type SectionKey = keyof typeof SECTIONS;
 
@@ -31,6 +37,9 @@ export type Brochure = {
   /** currency */ c: "AED" | "USD";
   /** sections, as a string of SectionKey letters */ s: string;
   /** cover photo index in the gallery */ i?: number;
+  /** design */ d?: BrochureDesign;
+  /** brand colour, #rrggbb */ a?: string;
+  /** words written by AI and checked by the agent */ x?: BrochureCopy;
   /** issued at, seconds */ at: number;
 };
 

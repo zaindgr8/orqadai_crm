@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { saveMailboxAction, testMailboxAction } from "../actions";
+import { AiFill } from "@/components/ai-fill";
 
 type Box = { id: string; fromName: string; fromEmail: string; smtpHost: string; smtpPort: number; smtpUser: string; dailyLimit: number; signature: string };
 
@@ -42,10 +43,13 @@ export function MailboxForm({ mailbox }: { mailbox?: Box }) {
         <span className="label">Most emails a day</span>
         <input name="dailyLimit" type="number" min={1} max={500} defaultValue={mailbox?.dailyLimit ?? 30} className="input" />
       </label>
-      <label className="block md:col-span-2">
+      <div className="relative md:col-span-2">
+      <AiFill kind="email_signature" target="signature" className="!absolute right-0 top-0" />
+      <label className="block">
         <span className="label">Signature (added under every email)</span>
         <textarea name="signature" rows={3} defaultValue={mailbox?.signature} placeholder={"Sara Khan\nDevmate Properties · RERA 12345\n+971 50 123 4567"} className="input" />
       </label>
+      </div>
       <div className="flex items-center gap-3 md:col-span-2">
         <button disabled={pending} className="btn-primary">{pending ? "Saving…" : mailbox ? "Save changes" : "Connect mailbox"}</button>
         {state?.error && <p className="text-sm text-coral-dark">{state.error}</p>}

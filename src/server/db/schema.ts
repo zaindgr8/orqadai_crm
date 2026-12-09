@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   date,
   doublePrecision,
   index,
@@ -725,6 +726,51 @@ export const deals = pgTable(
   },
   (t) => [index("deals_org_stage_idx").on(t.orgId, t.stage), index("deals_org_agent_idx").on(t.orgId, t.agentId, t.bookedAt)],
 );
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/** Logos and agent photos, shown on brochures. One logo per company and one photo per person. */
+export const brandImages = pgTable(
+  "brand_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Null for the company logo. */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    mime: text("mime").notNull(),
+    /** "light" logos need a dark backing, "dark" ones a light backing. */
+    tone: text("tone"),
+    data: bytea("data").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("brand_images_org_idx").on(t.orgId, t.userId)],
+);
+
+/** What clients read about an agent on brochures. Name, phone and broker number stay on users. */
+export const agentProfiles = pgTable("agent_profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  title: text("title"),
+  bio: text("bio"),
+  languages: text("languages"),
+  areas: text("areas"),
+  years: integer("years"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** How the company's brochures look. */
+export const brandSettings = pgTable("brand_settings", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  /** Brand colour, #rrggbb. */
+  accent: text("accent"),
+  /** Brochure design: classic, noir or editorial. */
+  design: text("design"),
+});
 
 /**
  * Agent-branded brochures behind short links (/b/{code}). One row per agent + project +

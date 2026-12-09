@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileText, Loader2, MessageSquarePlus, Send, X } from "lucide-react";
 import { api, useAgentName } from "@/engage/lib/whatsapp/client";
 import type { Conversation } from "@/engage/lib/whatsapp/types";
+import { AiFill } from "@/components/ai-fill";
 
 type Template = { sid: string; name: string; language: string; status: string; variables: Record<string, string>; body?: string };
 type Conv = Conversation & { sessionOpen?: boolean };
@@ -87,10 +88,13 @@ export default function NewMessage({ convs, onClose, onSent }: {
           </label>
 
           {canText && !picked && (
+            <div>
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-ink-2">Message</span>
               <textarea className="input min-h-28" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write your message…" />
             </label>
+            <AiFill kind="new_whatsapp" value={text} onText={setText} fields={{ To: existing?.name || existing?.profileName || undefined }} className="mt-2" />
+            </div>
           )}
 
           {!canText && (

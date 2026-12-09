@@ -11,6 +11,8 @@ import { AiAssistant } from "./ai-assistant";
 import { AiKeyForm } from "./ai-key-form";
 import { companyAi, personalAi } from "@/server/ai/agent";
 import { targetLabel } from "@/server/ai/providers";
+import { getBrand } from "@/server/brand";
+import { BrandStyleForm, ImageUpload } from "./brand-form";
 import { RotationForm, type RotationValues } from "./rotation-form";
 import { AccountForms } from "./account-form";
 import { formatPhone } from "@/lib/labels";
@@ -48,7 +50,7 @@ export default async function SettingsPage() {
     .orderBy(desc(schema.apiTokens.createdAt));
 
   const pick = (r: Omit<schema.AiSettings, "orgId" | "autoAct" | "encryptedKey" | "updatedById" | "updatedAt">) => ({ provider: r.provider, providerName: r.providerName, baseUrl: r.baseUrl, model: r.model, keyLast4: r.keyLast4 });
-  const [company, mine] = await Promise.all([companyAi(session.org.id), personalAi(session.user.id)]);
+  const [company, mine, brand] = await Promise.all([companyAi(session.org.id), personalAi(session.user.id), getBrand(session.org.id, session.user.id)]);
 
   const [rot] = await db.select().from(schema.leadRotation).where(eq(schema.leadRotation.orgId, session.org.id)).limit(1);
   const rotation: RotationValues = {
@@ -82,6 +84,22 @@ export default async function SettingsPage() {
           phone={session.user.phone ? formatPhone(session.user.phone) : ""}
         />
       </section>
+      {brand.ready && (
+        <section id="brand" className="card mb-6 scroll-mt-6 p-5">
+          <h2 className="font-semibold">Brochure branding</h2>
+          <p className="mb-4 text-xs text-slate-500">Your logo, colour and photo appear on every brochure you share.</p>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-5">
+              {manager && <ImageUpload kind="logo" src={brand.logo?.url ?? null} label="Company logo" hint="PNG with a see-through background looks best." />}
+              <div>
+                <ImageUpload kind="photo" src={brand.photo} label="Your photo" hint="Shown with your profile on brochures." />
+                <Link href="/profile" className="mt-2 inline-block text-sm font-medium text-brand hover:underline">Edit your agent profile</Link>
+              </div>
+            </div>
+            {manager && <BrandStyleForm accent={brand.accent} design={brand.design ?? "classic"} />}
+          </div>
+        </section>
+      )}
       <section className="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
           <p className="eyebrow">Your plan</p>
@@ -111,6 +129,7 @@ export default async function SettingsPage() {
                     {m.email}
                     {m.brokerCardNo ? ` · RERA ${m.brokerCardNo}` : ""}
                   </p>
+                  {brand.ready && (manager || m.id === session.user.id) && <Link href={m.id === session.user.id ? "/profile" : `/profile/${m.id}`} className="text-xs text-brand hover:underline">Agent profile</Link>}
                 </div>
                 <div className="text-right text-xs">
                   <p className="capitalize">{m.role} · {m.open} leads</p>

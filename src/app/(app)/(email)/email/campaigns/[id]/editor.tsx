@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { EmailStep } from "@/server/db/schema";
 import { deleteCampaignAction, pauseCampaignAction, saveCampaignAction, startCampaignAction, writeWithAiAction } from "../../actions";
+import { AiFill } from "@/components/ai-fill";
 
 type Campaign = {
   id: string; name: string; brief: string; mailboxId: string; steps: EmailStep[]; status: string;
@@ -69,15 +70,18 @@ export function CampaignEditor({ campaign, mailboxes, tags, canEdit }: { campaig
           </select>
           {!mailboxes.length && <span className="mt-1 block text-xs text-slate-500"><a href="/email/mailboxes" className="underline">Connect a mailbox</a> first.</span>}
         </label>
-        <label className="block lg:col-span-3">
+        <div className="lg:col-span-3">
+        {canEdit && <AiFill kind="campaign_brief" value={c.brief} onText={(t) => setC((x) => ({ ...x, brief: t }))} fields={{ "Campaign name": c.name }} className="float-right mb-1 ml-3" />}
+        <label className="block">
           <span className="label">Brief: what you offer, to whom, and why now (the AI writes from this)</span>
           <textarea value={c.brief} disabled={!canEdit} rows={2} onChange={(e) => setC({ ...c, brief: e.target.value })} className="input" placeholder="Ready 3 and 4-bed villas in Dubai Hills, handover this quarter, for people who enquired about villas. Offer a private viewing this week." />
         </label>
+        </div>
       </div>
 
       {canEdit && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={writeAi} disabled={busy} className="btn-secondary">✨ Write with AI</button>
+          <button type="button" onClick={writeAi} disabled={busy} className="btn-secondary">✦ Generate all emails with AI</button>
           <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} className="input h-9 w-auto py-0 text-sm" aria-label="How many emails">
             {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} email{n > 1 ? "s" : ""}</option>)}
           </select>
@@ -107,6 +111,7 @@ export function CampaignEditor({ campaign, mailboxes, tags, canEdit }: { campaig
             </div>
             <input value={s.subject} disabled={!canEdit} onChange={(e) => patch(i, { subject: e.target.value })} placeholder="Subject" className="input mb-2" />
             <textarea value={s.body} disabled={!canEdit} rows={7} onChange={(e) => patch(i, { body: e.target.value })} placeholder={"Hi {{firstName}},\n\n…\n\n{{senderName}}"} className="input" />
+            {canEdit && <AiFill kind="campaign_email" value={s.body} onText={(t) => patch(i, { body: t })} fields={{ Brief: c.brief, Subject: s.subject, Email: `${i + 1} of ${steps.length}`, "Merge tags": tags.map((t) => `{{${t}}}`).join(" ") }} className="mt-2" />}
           </div>
         ))}
         {canEdit && steps.length < 5 && (

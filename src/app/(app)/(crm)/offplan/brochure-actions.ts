@@ -5,6 +5,9 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requireUser } from "@/server/auth";
 import { getAccessibleLead } from "@/server/leads/access";
+import { getReellyKey, reellyDeveloper, reellyProject } from "@/server/reelly";
+import { AUDIENCES, writeBrochure, type Audience, type BrochureDraft } from "@/server/brochure-ai";
+import { DESIGNS, type BrochureDesign } from "@/lib/brochure-design";
 import { saveBrochure, SECTIONS, signBrochure, type Brochure } from "@/server/brochure";
 
 const opt = (max: number) =>
@@ -21,14 +24,22 @@ const Input = z.object({
   email: opt(120),
   forClient: opt(80),
   headline: opt(90),
-  note: opt(400),
+  note: opt(700),
+  design: z.enum(Object.keys(DESIGNS) as [BrochureDesign, ...BrochureDesign[]]).default("classic"),
+  accent: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+  tagline: opt(140),
+  highlights: z.array(z.object({ title: z.string().trim().max(50), text: z.string().trim().max(180) })).max(4).optional(),
+  about: opt(1100),
+  location: opt(400),
   currency: z.enum(["AED", "USD"]),
   sections: z.array(z.enum(Object.keys(SECTIONS) as [keyof typeof SECTIONS, ...(keyof typeof SECTIONS)[]])),
-  cover: z.number().int().min(0).max(4),
+  cover: z.number().int().min(0).max(39),
 });
 export type BrochureInput = z.input<typeof Input>;
 
 function toBrochure(session: Awaited<ReturnType<typeof requireUser>>, reellyId: number, d: z.output<typeof Input>): Brochure {
+  const highlights = d.highlights?.filter((h) => h.title && h.text);
+  const x = { tagline: d.tagline, highlights: highlights?.length ? highlights : undefined, about: d.about, location: d.location };
   return {
     o: session.org.id,
     u: session.user.id,
@@ -42,8 +53,39 @@ function toBrochure(session: Awaited<ReturnType<typeof requireUser>>, reellyId: 
     c: d.currency,
     s: d.sections.join(""),
     i: d.cover || undefined,
+    d: d.design,
+    a: d.accent,
+    x: Object.values(x).some(Boolean) ? x : undefined,
     at: Math.floor(Date.now() / 1000),
   };
+}
+
+/** AI writes the brochure's words from the project's own facts, for this client. */
+export async function writeBrochureAction(
+  reellyId: number,
+  opts: { audience: Audience; client?: string; leadId?: string; brief?: string },
+): Promise<{ draft?: BrochureDraft; by?: string; notice?: string; error?: string }> {
+  const session = await requireUser();
+  const parsed = z
+    .object({ audience: z.enum(Object.keys(AUDIENCES) as [Audience, ...Audience[]]), client: opt(80), leadId: z.uuid().optional(), brief: opt(300) })
+    .safeParse(opts);
+  if (!parsed.success || !Number.isInteger(reellyId) || reellyId <= 0) return { error: "Check the details and try again." };
+  const conn = await getReellyKey(session.org.id);
+  if (!conn) return { error: "Connect Reelly first." };
+  const lead = parsed.data.leadId ? await getAccessibleLead(session, parsed.data.leadId) : null;
+  try {
+    const p = await reellyProject(conn.key, reellyId);
+    const dev = await reellyDeveloper(conn.key, p.developer);
+    return await writeBrochure({ orgId: session.org.id, userId: session.user.id, orgName: session.org.name }, p, dev, {
+        audience: parsed.data.audience,
+        client: parsed.data.client,
+        brief: parsed.data.brief,
+        lead: lead ? [`wants to ${lead.purpose}`, lead.propertyType, lead.bedrooms != null && `${lead.bedrooms} bedrooms`, lead.area && `interested in ${lead.area}`].filter(Boolean).join(", ") : undefined,
+      });
+  } catch (e) {
+    console.error("brochure: write failed", e instanceof Error ? e.message : e);
+    return { error: "Couldn't write the brochure just now. Try again." };
+  }
 }
 
 /** Signs the agent's choices into a token for the live preview (nothing is stored). */

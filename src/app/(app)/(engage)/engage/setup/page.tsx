@@ -7,6 +7,7 @@ import {
 import { api } from "@/engage/lib/whatsapp/client";
 import type { BusinessInfo, SetupStep, SetupStepKey } from "@/engage/lib/tenant/types";
 import ConnectWhatsApp from "@/engage/components/settings/ConnectWhatsApp";
+import { AiFill } from "@/components/ai-fill";
 
 type View = {
   workspace: { id: string; name: string; modules: string[] };
@@ -171,6 +172,8 @@ function InstagramStep({ done, v }: { done: boolean; v: View }) {
   );
 }
 
+/** Questions AI can help answer; the rest only the company knows. */
+const AI_FIELDS = new Set<string>(["about", "offer", "customers", "goal", "faqs", "tone"]);
 const FIELDS: { key: keyof BusinessInfo; label: string; placeholder: string; long?: boolean }[] = [
   { key: "website", label: "Website", placeholder: "https://yourbusiness.com" },
   { key: "about", label: "What does your business do?", placeholder: "We're a real-estate brokerage in Dubai Marina helping families rent and buy apartments…", long: true },
@@ -223,12 +226,15 @@ function BusinessStep({ v, onSaved, onError }: { v: View; onSaved: (r: View) => 
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
         {FIELDS.map((fl) => (
-          <label key={fl.key} className={`block ${fl.long ? "md:col-span-2" : ""}`}>
+          <div key={fl.key} className={fl.long ? "md:col-span-2" : ""}>
+          <label className="block">
             <span className="mb-1 block text-xs font-medium text-ink-2">{fl.label}</span>
             {fl.long
               ? <textarea className="input min-h-20 bg-panel" disabled={ro} value={f[fl.key] ?? ""} placeholder={fl.placeholder} onChange={(e) => setF({ ...f, [fl.key]: e.target.value })} />
               : <input className="input bg-panel" disabled={ro} value={f[fl.key] ?? ""} placeholder={fl.placeholder} onChange={(e) => setF({ ...f, [fl.key]: e.target.value })} />}
           </label>
+          {!ro && AI_FIELDS.has(fl.key) && <AiFill kind="business_field" value={f[fl.key] ?? ""} onText={(t) => setF({ ...f, [fl.key]: t })} fields={{ ...Object.fromEntries(FIELDS.filter((x) => x.key !== fl.key && f[x.key]).map((x) => [x.label, f[x.key]])), FIELD: fl.label }} className="mt-1" />}
+          </div>
         ))}
       </div>
 

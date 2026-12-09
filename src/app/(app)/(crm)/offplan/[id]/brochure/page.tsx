@@ -7,10 +7,15 @@ import { requireUser } from "@/server/auth";
 import { leadScope } from "@/server/leads/access";
 import { areaName, getReellyKey, projectGallery, ReellyError, reellyProject, type ReellyProjectDetail } from "@/server/reelly";
 import { SECTIONS } from "@/server/brochure";
-import { timeAgo } from "@/lib/labels";
+import { getBrand } from "@/server/brand";
+import { canManage } from "@/server/auth";
+import { formatPhone, timeAgo } from "@/lib/labels";
 import { BrochureBuilder } from "./builder";
 
 export const metadata: Metadata = { title: "Create brochure" };
+
+/** Writing with AI can take a while on thinking models. */
+export const maxDuration = 120;
 
 export default async function BrochureBuilderPage({ params }: PageProps<"/offplan/[id]/brochure">) {
   const session = await requireUser();
@@ -45,8 +50,14 @@ export default async function BrochureBuilderPage({ params }: PageProps<"/offpla
     .orderBy(desc(B.createdAt))
     .limit(20);
 
+  const brand = await getBrand(session.org.id, session.user.id);
   // Only offer sections this project has data for.
   const has: Record<string, boolean> = {
+    h: true,
+    y: brand.ready,
+    m: (p.project_amenities ?? []).some((a) => a.icon?.url || a.amenity?.icon?.url),
+    n: !!p.general_plan?.url,
+    d: !!p.developer,
     g: projectGallery(p).length > 1,
     k: true,
     p: (p.payment_plans?.length ?? 0) > 0,
@@ -66,10 +77,11 @@ export default async function BrochureBuilderPage({ params }: PageProps<"/offpla
         </p>
       </div>
       <BrochureBuilder
-        project={{ id: p.id, name: p.name, photos: projectGallery(p) }}
+        project={{ id: p.id, name: p.name, photos: projectGallery(p, 18) }}
+        brand={{ logo: !!brand.logo, photo: brand.photo, profile: !!brand.profile, accent: brand.accent, design: brand.design ?? "classic", ready: brand.ready, manager: canManage(session.user.role) }}
         defaults={{
           name: session.user.name,
-          phone: session.user.phone ?? "",
+          phone: session.user.phone ? formatPhone(session.user.phone) : "",
           email: session.user.email,
           currency: session.org.currency === "USD" ? "USD" : "AED",
         }}

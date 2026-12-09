@@ -145,10 +145,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
           <div className="flex items-center gap-3">
             <Initials name={user.name} />
-            <div className="min-w-0">
+            <Link href="/profile" className="min-w-0 hover:opacity-80" title="Your agent profile">
               <p className="truncate text-sm font-medium text-white">{user.name}</p>
-              <p className="text-xs capitalize text-white/50">{user.role}</p>
-            </div>
+              <p className="text-xs capitalize text-white/50">{user.role} · My profile</p>
+            </Link>
           </div>
           <form action={logoutAction} className="mt-3">
             <button className="text-xs text-white/50 hover:text-white">Sign out</button>

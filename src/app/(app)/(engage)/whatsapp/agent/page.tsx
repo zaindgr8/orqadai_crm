@@ -5,6 +5,7 @@ import { AlertCircle, Bot, CheckCircle2, Copy, Forward, Hand, Loader2, Pause, Pl
 import { api, timeAgo, useLive } from "@/engage/lib/whatsapp/client";
 import type { AgentEvent, Settings } from "@/engage/lib/whatsapp/types";
 import { DraftAgentButton, GoLiveBar, type AgentDraft } from "@/engage/components/whatsapp/AgentBuilder";
+import { AiFill } from "@/components/ai-fill";
 
 type Env = { twilioConfigured: boolean; aiConfigured: boolean; geminiModel: string | null; whatsappFrom: string; publicBaseUrl: string };
 
@@ -167,6 +168,7 @@ export default function AgentPage() {
               <input className="input" value={s.handoffKeywords.join(", ")} onChange={(e) => set("handoffKeywords", e.target.value.split(",").map((x) => x.trim()).filter(Boolean))} />
               <span className="mb-1 mt-3 block text-xs font-medium text-ink-2">Message sent to the customer on handoff</span>
               <textarea className="input min-h-20" value={s.handoffMessage} onChange={(e) => set("handoffMessage", e.target.value)} />
+<AiFill kind="handoff_message" value={s.handoffMessage} onText={(t) => set("handoffMessage", t)} fields={{}} className="mt-2" />
             </Card>
 
             <Card title="Lead scoring" hint="After each burst of customer messages, the AI scores the chat 0–100, sets its stage (New → Qualified → Hot), and pulls out email, company, budget and the next step. Gemini also reads the agent's notes and the person's sign-up and purchase records, explains the score, and sets a P1–P4 priority. Runs whether n8n or the built-in agent replies.">
@@ -178,6 +180,7 @@ export default function AgentPage() {
                 <>
                   <span className="mb-1 mt-3 block text-xs font-medium text-ink-2">What a good lead looks like for you</span>
                   <textarea className="input min-h-24" value={s.leadCriteria} onChange={(e) => set("leadCriteria", e.target.value)} />
+<AiFill kind="lead_criteria" value={s.leadCriteria} onText={(t) => set("leadCriteria", t)} fields={{}} className="mt-2" />
                   {env.aiConfigured
                     ? <p className="mt-1.5 text-xs text-ok">Scoring with {env.geminiModel ?? "Gemini"}.</p>
                     : <p className="mt-1.5 text-xs text-warn">No GEMINI_API_KEY — using simple keyword rules until a key is added.</p>}
@@ -199,6 +202,7 @@ export default function AgentPage() {
                   </div>
                   <span className="mb-1 mt-3 block text-xs font-medium text-ink-2">Out-of-hours reply</span>
                   <textarea className="input min-h-20" value={s.outOfHoursMessage} onChange={(e) => set("outOfHoursMessage", e.target.value)} />
+<AiFill kind="out_of_hours" value={s.outOfHoursMessage} onText={(t) => set("outOfHoursMessage", t)} fields={{ "Opening hours": `${s.businessHours.start} to ${s.businessHours.end}` }} className="mt-2" />
                 </>
               )}
             </Card>
