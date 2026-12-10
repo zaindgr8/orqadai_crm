@@ -56,6 +56,10 @@ export function graphPost<T>(path: string, token: string | null, body: Record<st
   return graphFetch<T>(path, { method: "POST", token, body });
 }
 
+export function graphDelete<T>(path: string, token: string | null): Promise<T> {
+  return graphFetch<T>(path, { method: "DELETE", token });
+}
+
 /** Check the X-Hub-Signature-256 header Meta sends with every webhook POST. */
 export function verifyMetaSignature(rawBody: string, signature: string | null, appSecret: string): boolean {
   if (!signature || !signature.startsWith("sha256=")) return false;
@@ -76,14 +80,24 @@ export async function exchangeCode(code: string, appId: string, appSecret: strin
   return graphGet<TokenResponse>("/oauth/access_token", null, params);
 }
 
-/** Swap a short-lived user token for a long-lived one (about 60 days). */
+/**
+ * Swap a short-lived user token for a long-lived one (about 60 days).
+ * Business-integration system-user tokens (what WhatsApp Embedded Signup
+ * returns) cannot always be exchanged this way and Meta rejects the swap;
+ * in that case keep the code-exchange token instead of failing the connect.
+ */
 export async function exchangeForLongLived(shortToken: string, appId: string, appSecret: string): Promise<TokenResponse> {
-  return graphGet<TokenResponse>("/oauth/access_token", null, {
-    grant_type: "fb_exchange_token",
-    client_id: appId,
-    client_secret: appSecret,
-    fb_exchange_token: shortToken,
-  });
+  try {
+    return await graphGet<TokenResponse>("/oauth/access_token", null, {
+      grant_type: "fb_exchange_token",
+      client_id: appId,
+      client_secret: appSecret,
+      fb_exchange_token: shortToken,
+    });
+  } catch (e) {
+    console.error("Long-lived token exchange failed; keeping the code-exchange token", e instanceof MetaError ? e.message : e);
+    return { access_token: shortToken, token_type: "bearer", expires_in: 0 };
+  }
 }
 
 // ---------- Facebook Pages ----------
@@ -98,6 +112,11 @@ export async function getUserPages(userToken: string): Promise<GraphPage[]> {
 /** Subscribe a Page to leadgen webhooks for this app. */
 export async function subscribePage(pageId: string, pageToken: string): Promise<void> {
   await graphPost(`/${pageId}/subscribed_apps`, pageToken, { subscribed_fields: "leadgen" });
+}
+
+/** Stop leadgen webhooks for a Page when the agency disconnects it. */
+export async function unsubscribePage(pageId: string, pageToken: string): Promise<void> {
+  await graphDelete(`/${pageId}/subscribed_apps`, pageToken);
 }
 
 // ---------- Lead Ads ----------
@@ -166,6 +185,11 @@ export async function getWabaPhoneNumbers(wabaId: string, token: string): Promis
 /** Subscribe a WhatsApp Business Account to message webhooks for this app. */
 export async function subscribeWaba(wabaId: string, token: string): Promise<void> {
   await graphPost(`/${wabaId}/subscribed_apps`, token, {});
+}
+
+/** Stop message webhooks for a WhatsApp Business Account when the agency disconnects it. */
+export async function unsubscribeWaba(wabaId: string, token: string): Promise<void> {
+  await graphDelete(`/${wabaId}/subscribed_apps`, token);
 }
 
 /**

@@ -39,7 +39,7 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Missing signup code." }, { status: 400 });
   const { appId, appSecret } = metaEnv();
-  if (!appId || !appSecret) return NextResponse.json({ error: "META_APP_ID or META_APP_SECRET is not set." }, { status: 500 });
+  if (!appId || !appSecret) return NextResponse.json({ error: "WhatsApp signup is not switched on for Orqad AI CRM yet. Contact DevMate at management@devmatesolutions.com." }, { status: 500 });
   try {
     const short = await exchangeCode(parsed.data.code, appId, appSecret);
     const long = await exchangeForLongLived(short.access_token, appId, appSecret);

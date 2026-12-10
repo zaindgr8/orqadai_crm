@@ -19,7 +19,7 @@ export async function GET() {
   if (!canManage(session.user.role)) return NextResponse.redirect(new URL("/integrations/connect/meta", await siteOrigin()));
   const { appId } = metaEnv();
   const origin = await siteOrigin();
-  if (!appId) return NextResponse.json({ error: "META_APP_ID is not set." }, { status: 500 });
+  if (!appId) return NextResponse.json({ error: "Facebook signup is not switched on for Orqad AI CRM yet. Contact DevMate at management@devmatesolutions.com." }, { status: 500 });
   const state = await createOAuthState(session.org.id, session.user.id);
   const redirectUri = `${origin}/api/meta/facebook/callback`;
   const url = new URL("https://www.facebook.com/v21.0/dialog/oauth");

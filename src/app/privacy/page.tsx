@@ -70,6 +70,7 @@ const SECTIONS: Section[] = [
       "Agency account owners can delete their account and all associated data from inside Orqad AI CRM (Settings), or by emailing management@devmatesolutions.com with the subject 'Delete my Orqad AI CRM data'. We will confirm deletion within 30 days.",
       "People who submitted a lead form (home buyers and sellers): if you gave your details to an agency through a Facebook lead form or WhatsApp and want them removed, contact the agency directly — they control that data. You can also email us at management@devmatesolutions.com and we will forward the request to the agency and confirm once it is handled.",
       "Facebook data deletion: if you connected your Facebook account to Orqad AI CRM and want Facebook to remove the data Orqad AI CRM holds about you, email management@devmatesolutions.com with the subject 'Facebook data deletion' and include the email address on your Facebook account. We will delete the data we hold about you and confirm by email within 30 days.",
+      "Step-by-step instructions for every case are on our Data Deletion page: orqadcrm.devmatesolutions.com/data-deletion.",
     ],
   },
   {
@@ -158,6 +159,12 @@ export default function PrivacyPage() {
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:text-ink">
               Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-ink">
+              Terms of Service
+            </Link>
+            <Link href="/data-deletion" className="hover:text-ink">
+              Data Deletion
             </Link>
             <Link href="/login" className="hover:text-ink">
               Sign in
