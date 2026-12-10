@@ -1,6 +1,6 @@
 # Orqad AI CRM
 
-> Formerly Orqad AI CRM. Rebranded to Orqad AI on 10 December 2026; the CRM product is **Orqad AI CRM**, part of the Orqad AI family.
+> Formerly PropMate. Rebranded to Orqad AI on 10 December 2026; the CRM product is **Orqad AI CRM**, part of the Orqad AI family.
 
 **The AI-first CRM for real estate teams**, a product of Devmate Solutions. Starting market: Dubai.
 

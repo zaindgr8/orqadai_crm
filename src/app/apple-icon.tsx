@@ -17,9 +17,10 @@ export default function AppleIcon() {
             <path d="M33 57 Q45 66 57 57" fill="none" stroke="#0C182A" strokeWidth={5} strokeLinecap="round" />
             <circle cx="83" cy="83" r="10" fill="#EFF1F5" />
           </g>
-          <text x="56" y="94" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="26" fontWeight="800" letterSpacing="1.5" fill="#EFF1F5">
-            AI
-          </text>
+          {/* "AI" label as paths: satori (next/og) rejects SVG text nodes. */}
+          <path d="M43.25 94 L51.25 75 L59.25 94" fill="none" stroke="#EFF1F5" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M46.75 87.5 H55.75" fill="none" stroke="#EFF1F5" strokeWidth={4} strokeLinecap="round" />
+          <rect x="63.75" y="75" width="5" height="19" rx="1" fill="#EFF1F5" />
         </svg>
       </div>
     ),
