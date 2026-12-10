@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 type FBLoginResponse = { authResponse?: { code?: string } | null; status?: string };
 type FBSDK = {
-  init: (opts: { appId: string; version: string; xfbml?: boolean }) => void;
+  init: (opts: { appId: string; autoLogAppEvents?: boolean; version: string; xfbml?: boolean }) => void;
   login: (cb: (res: FBLoginResponse) => void, opts: Record<string, unknown>) => void;
 };
 declare global {
@@ -60,11 +60,11 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
     if (initRef.current) return;
     initRef.current = true;
     window.fbAsyncInit = () => {
-      window.FB?.init({ appId, version: "v21.0", xfbml: false });
+      window.FB?.init({ appId, autoLogAppEvents: true, version: "v21.0", xfbml: false });
       setReady(true);
     };
     if (window.FB) {
-      window.FB.init({ appId, version: "v21.0", xfbml: false });
+      window.FB.init({ appId, autoLogAppEvents: true, version: "v21.0", xfbml: false });
       setReady(true);
       return;
     }
@@ -81,14 +81,16 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
     setBusy(true);
     setError(null);
     sessionRef.current = {};
+    // FB.login wants a plain (non-async) callback, or the pop-up may never open.
     window.FB.login(
-      async (res) => {
+      (res) => {
         const code = res.authResponse?.code;
         if (!code) {
           setBusy(false);
           setError("WhatsApp signup was cancelled or did not return a code. Try again.");
           return;
         }
+        void (async () => {
         try {
           const r = await fetch("/api/meta/whatsapp/exchange", {
             method: "POST",
@@ -107,8 +109,9 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
           setError("Could not reach Orqad AI CRM. Try again.");
           setBusy(false);
         }
+        })();
       },
-      { config_id: configId, response_type: "code", override_default_response_type: true, extras: { sessionInfoVersion: "3" } },
+      { config_id: configId, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "", sessionInfoVersion: "3" } },
     );
   }
 
