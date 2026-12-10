@@ -1,4 +1,6 @@
-# PropMate
+# Orqad AI CRM
+
+> Formerly PropMate. Rebranded to Orqad AI on 10 December 2026; the CRM product is **Orqad AI CRM**, part of the Orqad AI family.
 
 **The AI-first CRM for real estate teams**, a product of Devmate Solutions. Starting market: Dubai.
 
@@ -33,23 +35,23 @@ See [BUILD_BLUEPRINT.md](BUILD_BLUEPRINT.md) for the product plan and [REA_STUDY
 - **Projects:** off-plan and ready projects with units (available / reserved / sold).
 - **Team** (`/team`): monthly targets per agent (calls, site visits, deals) with progress, and daily check-in/check-out with optional location.
 
-## PropMate MCP (AI assistant connector)
+## Orqad AI CRM MCP (AI assistant connector)
 
 `POST /api/mcp` is a Model Context Protocol server (Streamable HTTP, stateless JSON). Each user creates a personal token in **Settings → AI assistant** and connects Claude Desktop, Claude Code, Cursor or any MCP client with `Authorization: Bearer pm_pat_…`. Tokens are stored only as SHA-256 hashes and can be turned off any time.
 
 - **Ask:** `find_leads`, `get_lead`, `list_tasks`, `pipeline_summary`, `performance_report`, `find_listings`, `find_projects`, `list_team`
 - **Act:** `log_activity`, `schedule_task`, `complete_task`, `update_lead_status`, `assign_lead` (managers), `create_lead`
-- The assistant sees exactly what the user sees in PropMate (agents: own leads only).
-- Remote clients need PropMate on a public HTTPS address. Claude.ai web and ChatGPT connectors also need OAuth sign-in (not built yet).
+- The assistant sees exactly what the user sees in Orqad AI CRM (agents: own leads only).
+- Remote clients need Orqad AI CRM on a public HTTPS address. Claude.ai web and ChatGPT connectors also need OAuth sign-in (not built yet).
 
 ## In-app AI assistant and Integrations
 
-- **AI assistant** (`/assistant`, plus the "Ask PropMate" button on every screen). Companies bring their own key: Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google) or Muse Spark (Meta), set by an owner or manager in **Settings → AI assistant**.
+- **AI assistant** (`/assistant`, plus the "Ask Nova" button on every screen). Companies bring their own key: Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google) or Muse Spark (Meta), set by an owner or manager in **Settings → AI assistant**.
   - Keys are stored AES-256-GCM encrypted (`src/server/ai/crypto.ts`), using `AI_KEY_SECRET` or, if unset, `SESSION_SECRET`.
   - The assistant uses the same tools as the MCP server (`src/server/mcp/tools.ts`, now 21 tools) with the user's own permissions. Changes wait for a Confirm card unless the owner turns on "act without asking".
   - Provider adapters: `src/server/ai/providers.ts`. Agent loop and saved chats: `src/server/ai/agent.ts`, `/api/assistant/*`.
   - Local testing only: `PM_AI_BASE_URL_<ANTHROPIC|OPENAI|GOOGLE|META>` points a provider at a fake server (ignored in production).
-- **Meta Muse** can use the PropMate MCP: Settings → Connect outside AI apps → Meta Muse tab.
+- **Meta Muse** can use the Orqad AI CRM MCP: Settings → Connect outside AI apps → Meta Muse tab.
 - **Integrations** (`/integrations`) lists working and coming-soon connectors. "Request activation" and "Contact support" save a request that Devmate sees at the top of `/admin` and as a notification.
 
 ## Stack
@@ -62,7 +64,7 @@ The domain logic lives in `src/server`, separate from the UI, so it can move to 
 
 Production data lives in **Supabase** (PostgreSQL 17, Sydney region `ap-southeast-2`). The app connects to it directly from the server through the transaction pooler.
 
-- Every table has row level security switched on with no policies, and the `anon` / `authenticated` roles have no table access. So the publishable key can't read any data through Supabase's Data API. Only the PropMate server can.
+- Every table has row level security switched on with no policies, and the `anon` / `authenticated` roles have no table access. So the publishable key can't read any data through Supabase's Data API. Only the Orqad AI CRM server can.
 - Schema changes go through migrations in `drizzle/`: edit `src/server/db/schema.ts`, run `npm run db:generate`, then `npm run db:migrate`.
 - New companies start at `/signup`, which creates the workspace and its owner. Owners and managers add agents in **Settings**.
 
@@ -98,7 +100,7 @@ Open http://localhost:3000/signup and create your company.
 
 ### Demo data (local database only)
 
-To try PropMate with sample data, point `DATABASE_URL` at a local Postgres (`postgres://<user>@localhost:5432/propmate`) and run `npm run db:seed`. The seed refuses to run against any non-local database, because it deletes everything first.
+To try Orqad AI CRM with sample data, point `DATABASE_URL` at a local Postgres (`postgres://<user>@localhost:5432/orqadai_crm`) and run `npm run db:seed`. The seed refuses to run against any non-local database, because it deletes everything first.
 
 ### Send a test lead
 

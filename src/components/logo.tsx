@@ -30,19 +30,21 @@ export function LogoMark({ size = 28, face = BRAND.coral, features = BRAND.ink, 
   );
 }
 
-/** Square app icon: Coral tile, white face, violet tail. */
+/** Square app icon: the supplied Orqad AI icon tile (ink tile, off-white face and tail, AI). */
 export function AppIcon({ size = 36 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className="shrink-0">
-      <rect width="100" height="100" rx="24" fill={BRAND.coral} />
-      <g transform="translate(18 18) scale(0.64)">
-        <circle {...FACE.head} fill="#ffffff" />
-        {FACE.eyes.map((e, i) => (
-          <rect key={i} {...e} fill={BRAND.ink} />
-        ))}
-        <path d={FACE.smile} fill="none" stroke={BRAND.ink} strokeWidth={6.5} strokeLinecap="round" />
-        <circle {...FACE.tail} fill={BRAND.violet} />
+    <svg width={size} height={size} viewBox="0 0 112 112" role="img" aria-label="Orqad AI" className="shrink-0">
+      <rect width="112" height="112" rx="26" fill="#0C182A" />
+      <g transform="translate(30 13) scale(0.52)">
+        <circle cx="45" cy="45" r="37" fill="#EFF1F5" />
+        <rect x="31" y="31" width="9" height="17" rx="4.5" fill="#0C182A" />
+        <rect x="50" y="31" width="9" height="17" rx="4.5" fill="#0C182A" />
+        <path d="M33 57 Q45 66 57 57" fill="none" stroke="#0C182A" strokeWidth={5} strokeLinecap="round" />
+        <circle cx="83" cy="83" r="10" fill="#EFF1F5" />
       </g>
+      <text x="56" y="94" textAnchor="middle" fontFamily="Inter, 'Helvetica Neue', Arial, sans-serif" fontSize="26" fontWeight="800" letterSpacing="1.5" fill="#EFF1F5">
+        AI
+      </text>
     </svg>
   );
 }

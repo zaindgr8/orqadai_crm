@@ -1,8 +1,8 @@
-# PropMate: Real Estate CRM Build Blueprint
+# Orqad AI CRM: Real Estate CRM Build Blueprint
 *A Devmate Solutions product*
 ### Studying LeadRat → building our own, more advanced product, starting with Dubai
 
-*Prepared 30 Nov 2026 · Scope: product and build only (sales and marketing come later)*
+*Prepared 30 Nov 2026 as PropMate; rebranded to Orqad AI CRM on 10 Dec 2026 · Scope: product and build only (sales and marketing come later)*
 
 ---
 
@@ -201,64 +201,29 @@ Multi-tenant from day one, with every row carrying `tenant_id` and Postgres RLS.
 
 ---
 
-## 6. Brand: PropMate (Brand Identity v1.0)
+## 6. Brand: Orqad AI (Brand Identity v2.0)
 
-**Decided.** The product is **PropMate**, a Devmate Solutions product. The full guide is in `PropMate Branding.pdf` (5 pages). The rules below are the short version, and the app already follows them.
+**Decided 10 Dec 2026.** The product formerly called PropMate is now **Orqad AI CRM**, part of the **Orqad AI** family, a Devmate Solutions product. The full guides are `ORQAD_AI___Main-_Branding.pdf` and `ORQAD_AI___CRM_Branding.pdf`. The rules below are the short version, and the app already follows them.
 
 ### Name and positioning
-- **The name:** *Prop* for property. *Mate* as in checkmate: the winning move that closes the game.
-- **Positioning:** the AI-ready real estate CRM for UAE brokerages, developers and channel partners.
-- **Personality:** simple, friendly, on your side. Easy enough to use from day one.
-- **Promise:** no lead left waiting. Portals, ads, calls and WhatsApp in one place.
-
-### Taglines
-- **Main:** *"Every lead. Every listing. Checkmate."*
-- **Alternates:** *"Checkmate every deal."* · *"Your next move, closed."* · *"Make the winning move."*
-- **Long line:** *"Checkmate every deal. The simple real estate CRM: every lead in one place, every follow-up on time."*
+- **The name:** Orqad = Organisation + squad. In the logo it is always lowercase **orqad**; in sentences write **Orqad**, **Orqad AI** for the family and **Orqad AI CRM** for this product.
+- **Positioning:** the AI real estate CRM for Dubai and the UAE, with Nova as the AI sales teammate.
+- **Tagline:** *"Where Business Meets Intelligence."*
 
 ### Logo
-- **The mark:** a rook (the chess piece shaped like a castle) whose battlements crown a P drawn in one stroke. The coral dot inside the P is the lead you're playing to win.
-- **Versions:**
-  - Primary: horizontal, on white. Teal crown, ink P, wordmark "Prop" in ink and "Mate" in teal.
-  - Reversed: on ink. Mint crown, white P, "Prop" in white and "Mate" in mint.
-  - Stacked: with the descriptor "REAL ESTATE CRM", on Sand.
-  - App icon and favicon: the mark alone on a teal tile.
-  - One-colour: for print, stamps and partner co-branding.
-  - Bilingual lockup: Arabic first (بروب ميت), for UAE signage.
-- **Clear space:** equal to the height of the rook's crown on every side.
-- **Minimum size:** horizontal logo 96 px wide on screen (25 mm in print); mark alone 16 px.
-- **Don't:** stretch, rotate, outline, add shadows or gradients, recolour the dot, or put the full-colour logo on busy photos.
-- **Files in the app:** `public/brand/propmate-mark.svg`, `propmate-mark-reversed.svg` and `propmate-app-icon.svg`. The React component is `src/components/logo.tsx`.
+- **The mark:** a friendly face made of an O; its little tail turns the O into a Q for squad and doubles as a chat bubble. CRM uses Nova Coral with a Squad Violet tail; the parent Orqad AI mark is Squad Violet.
+- **App icon / favicon:** the supplied Orqad AI icon tile (`public/brand/orqad-ai-icon-tile.svg`, also `src/app/icon.svg`).
+- **Files in the app:** `public/brand/orqad-ai-mark.svg`, `orqad-crm-mark.svg`, `orqad-crm-app-icon.svg` and `orqad-ai-icon-tile.svg`. The React component is `src/components/logo.tsx`.
+- **Don't:** remove or move the tail, change the face, add gradients/shadows/outlines, stretch/rotate/tilt it, or write ORQAD in capitals in the logo.
 
-### Colour: "Gulf teal on deep ink"
-
-| Colour | Hex | Use |
-|---|---|---|
-| **Ink** | `#0B1B2B` | Backgrounds, headlines, the P |
-| **Gulf Teal** | `#0F766E` | Primary brand, buttons, links |
-| **Mint** | `#5EEAD4` | Accents on dark, charts, the rook's roof |
-| **Sand** | `#F6F1E7` | Warm grounds, print, cards |
-| **Lead Coral** | `#F97362` | The lead dot and new-lead alerts **only** |
-| Slate (neutral) | `#475569` | Body text |
-| Mist (neutral) | `#E2E8F0` | Lines |
-
-**Balance in a typical layout:** Ink 40% · Sand/White 34% · Teal 15% · Mint 7% · Coral 4%. Coral is kept rare so the eye goes where the money is.
-
-### Typography
-- **Display:** Space Grotesk 700 / 500.
-- **Text and UI:** Inter 400 / 500 / 600.
-- **Arabic:** IBM Plex Sans Arabic 500 / 700.
+### Colour
+Squad Violet `#5B3DF5`, Ink `#1B1A2E`, Cream `#FFF9F1`, Nova Coral `#FF7B5C` (CRM), Pixel Sky `#5AB8FF`, Echo Mint `#4FD8A0`, Penny Sunny `#FFC94A`.
 
 ### Voice
-- **Chess lives in the logo and the taglines only.** Inside the app we use plain words: New, Follow-up, Site visit, Closed. Any agent should understand them on day one.
-- **Simple first:** short sentences and everyday words. If an agent has to think, rewrite it.
-- **Outcome first:** lead with deals, speed and site visits, not features.
-- **Local and precise:** name the portals, the areas and AED. Agents trust specifics.
-- **Say:** *"Your next move: call Ahmed about the Marina 2-bed before 4 pm."*
-- **Avoid:** *"Leverage our synergistic AI-powered lead ecosystem."*
+Plain words inside the app: New, Follow-up, Site visit, Closed. Short sentences, everyday words, outcome first, local and precise (portals, areas, AED).
 
 ### Product principle: simplest to use
-PropMate must be the easiest CRM for an agent to pick up. In practice:
+Orqad AI CRM must be the easiest CRM for an agent to pick up. In practice:
 - Every screen has **one obvious next action**. The dashboard opens with "Your next move", with one-tap Call and WhatsApp.
 - The most-used action, **Add lead**, is always one tap away.
 - Plain status words, few choices on screen, no jargon.
@@ -266,15 +231,13 @@ PropMate must be the easiest CRM for an agent to pick up. In practice:
 - No empty links: a page only appears in the menu once it exists.
 
 ### Before launch
-- Run UAE Ministry of Economy and WIPO trademark searches on "PropMate" and the mark.
+- Run UAE Ministry of Economy and WIPO trademark searches on "Orqad" and the mark.
 - Secure the domains (.com / .ae / .ai) and social handles.
 - Avoid names close to Bayut or Property Finder in sub-products and campaigns.
 
----
-
 ## 7. How we win on product (summary)
 
-| | LeadRat | PropMate (us) |
+| | LeadRat | Orqad AI CRM (us) |
 |---|---|---|
 | Lead capture and assignment | ✅ | ✅ + SLA reassignment, dedupe |
 | Listings to portals | ✅ | ✅ + AI writer, quality check, permit tracking |
@@ -292,7 +255,7 @@ PropMate must be the easiest CRM for an agent to pick up. In practice:
 ---
 
 ## 8. Decisions needed before development starts
-1. ~~Pick the brand name.~~ **Done: PropMate** (see section 6). Still to do: trademark and domain checks.
+1. ~~Pick the brand name.~~ **Done: Orqad AI CRM** (formerly PropMate; see section 6). Still to do: trademark and domain checks.
 2. First customer: **brokerages first** (faster sales, recommended) or developers first?
 3. Build fully in-house, or use a WhatsApp BSP and telephony partner? Recommendation: partner for both.
 4. Line up 3–5 friendly Dubai brokerages as design partners for Phase 0 interviews and MVP pilots.

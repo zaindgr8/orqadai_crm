@@ -99,7 +99,7 @@ const SECTIONS: Section[] = [
   {
     title: "11. Contact",
     paragraphs: [
-      "Questions about this policy or about your data: Techmate Solutions FZ LLC (DevMate Solutions) — management@devmatesolutions.com — propmate.devmatesolutions.com.",
+      "Questions about this policy or about your data: Techmate Solutions FZ LLC (DevMate Solutions) — management@devmatesolutions.com — orqadcrm.devmatesolutions.com.",
     ],
   },
 ];

@@ -1,4 +1,4 @@
-<title>PropMate User Guide</title>
+<title>Orqad AI CRM User Guide</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
@@ -86,9 +86,9 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <div class="hero-inner">
     <div class="brand"><span class="dot" aria-hidden="true"></span>Prop<b>Mate</b></div>
     <p class="eyebrow">User guide · December 2026</p>
-    <h1>How to use PropMate, step by step</h1>
-    <p>Every feature, in order: setting up your company, working leads, listings and projects, reports and team, the AI assistant, connecting Property Finder, Bayut, Dubizzle, Google and Meta, and the PropMate API.</p>
-    <div class="meta"><span>propmate.devmatesolutions.com</span><span>For owners, managers and agents</span><span>Light print-friendly layout</span></div>
+    <h1>How to use Orqad AI CRM, step by step</h1>
+    <p>Every feature, in order: setting up your company, working leads, listings and projects, reports and team, the AI assistant, connecting Property Finder, Bayut, Dubizzle, Google and Meta, and the Orqad AI CRM API.</p>
+    <div class="meta"><span>orqadcrm.devmatesolutions.com</span><span>For owners, managers and agents</span><span>Light print-friendly layout</span></div>
   </div>
 </header>
 
@@ -111,7 +111,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
       <li><a href="#portals">14. Property Finder, Bayut, Dubizzle</a></li>
       <li><a href="#ads">15. Google and Meta ads</a></li>
       <li><a href="#webhooks">16. Webhooks and Zapier</a></li>
-      <li><a href="#rest">17. PropMate API</a></li>
+      <li><a href="#rest">17. Orqad AI CRM API</a></li>
       <li><a href="#soon">18. Coming soon</a></li>
       <li><a href="#settings">19. Settings</a></li>
       <li><a href="#devmate">20. For Devmate staff</a></li>
@@ -147,7 +147,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
     <li><div><b>Send matching listings</b><p>Open a listing to see which of your leads fit it, and copy the WhatsApp text.</p></div></li>
     <li><div><b>Clear Tasks, then check out</b><p>Tasks shows Overdue, Today and Upcoming. Tick each one done.</p></div></li>
   </ol>
-  <div class="note">Short on time? Press <b>Ask PropMate</b> and type "Who should I call first?" or "Log a call with Ahmed: wants viewings Saturday".</div>
+  <div class="note">Short on time? Press <b>Ask Nova</b> and type "Who should I call first?" or "Log a call with Ahmed: wants viewings Saturday".</div>
 </section>
 
 <section id="dashboard">
@@ -225,7 +225,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
 <section id="ai">
   <p class="eyebrow">AI</p>
   <h2>11. AI assistant</h2>
-  <p class="lede">Chat with PropMate in English or Arabic. It looks things up and does the work, and only sees what the person using it can see.</p>
+  <p class="lede">Chat with Orqad AI CRM in English or Arabic. It looks things up and does the work, and only sees what the person using it can see.</p>
   <h3>Set it up (owner or manager)</h3>
   <ol class="steps">
     <li><div><b>Get a key from one provider</b><p>Claude (console.anthropic.com), ChatGPT (platform.openai.com), Gemini (aistudio.google.com) or Muse Spark (dev.meta.ai). Your company pays that provider for what it uses.</p></div></li>
@@ -233,7 +233,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
     <li><div><b>Keep "act without asking" off</b><p>Then a Confirm card appears before anything is added, changed or assigned. Only the owner can change this.</p></div></li>
   </ol>
   <h3>Use it</h3>
-  <p>Press <b>Ask PropMate</b> (bottom right) on any screen, or open <b>AI assistant</b> in the menu for full screen and saved chats. On a lead, listing or project it says "Ask about this lead" and knows which one you mean.</p>
+  <p>Press <b>Ask Nova</b> (bottom right) on any screen, or open <b>AI assistant</b> in the menu for full screen and saved chats. On a lead, listing or project it says "Ask about this lead" and knows which one you mean.</p>
   <div class="tbl"><table>
     <thead><tr><th>Ask</th><th>Tell it to do</th></tr></thead>
     <tbody>
@@ -247,7 +247,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
 </section>
 
 <section id="ai-apps">
-  <h2>12. Use PropMate from Claude, Cursor or Meta Muse</h2>
+  <h2>12. Use Orqad AI CRM from Claude, Cursor or Meta Muse</h2>
   <ol class="steps">
     <li><div><b>Create a personal token</b><p>Settings → Connect outside AI apps → name it, choose Read and write or Read only → Create token. Copy it; it's shown once.</p></div></li>
     <li><div><b>Pick your app and copy the snippet</b><p>Claude Desktop (Settings → Developer → Edit Config), Claude Code (one command), Cursor (Settings → MCP) or Meta Muse.</p></div></li>
@@ -276,12 +276,12 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <ol class="steps">
     <li><div><b>Create it</b><p>Integrations → Lead email address → "Create my lead email address" (owners and managers). It looks like <span class="path">yourcompany-ab12cd34e5@leads.propmate.devmatesolutions.com</span>.</p></div></li>
     <li><div><b>Option 1: tell the portal to send leads there</b><p>In your portal account's lead or enquiry notification settings, add the address. Can't find the setting? Ask your account manager, or use option 2.</p></div></li>
-    <li><div><b>Option 2: forward from Gmail</b><p>Settings → See all settings → Forwarding and POP/IMAP → Add a forwarding address. Gmail sends a confirmation code, which appears on the PropMate page under "What arrived". Enter it in Gmail → Verify. Then search <code>from:(propertyfinder OR bayut OR dubizzle)</code> → Create filter → Forward it to your PropMate address.</p></div></li>
-    <li><div><b>Or forward from Outlook</b><p>Settings → Mail → Rules → Add new rule: From contains propertyfinder / bayut / dubizzle → Forward to your PropMate address.</p></div></li>
-    <li><div><b>Or Zoho Mail, or any other provider</b><p>Zoho: Settings → Filters → New filter: Sender contains propertyfinder / bayut / dubizzle → Forward to your PropMate address. Any provider works the same way through Filters, Rules or Forwarding; its confirmation email shows under "What arrived".</p></div></li>
+    <li><div><b>Option 2: forward from Gmail</b><p>Settings → See all settings → Forwarding and POP/IMAP → Add a forwarding address. Gmail sends a confirmation code, which appears on the Orqad AI CRM page under "What arrived". Enter it in Gmail → Verify. Then search <code>from:(propertyfinder OR bayut OR dubizzle)</code> → Create filter → Forward it to your Orqad AI CRM address.</p></div></li>
+    <li><div><b>Or forward from Outlook</b><p>Settings → Mail → Rules → Add new rule: From contains propertyfinder / bayut / dubizzle → Forward to your Orqad AI CRM address.</p></div></li>
+    <li><div><b>Or Zoho Mail, or any other provider</b><p>Zoho: Settings → Filters → New filter: Sender contains propertyfinder / bayut / dubizzle → Forward to your Orqad AI CRM address. Any provider works the same way through Filters, Rules or Forwarding; its confirmation email shows under "What arrived".</p></div></li>
     <li><div><b>Check it works</b><p>Send a test enquiry. "What arrived" shows New lead, Repeat, Action needed (such as a Gmail code) or Couldn't read (with the email's text, so you can tell support).</p></div></li>
   </ol>
-  <p class="small">PropMate reads the name, phone, email, listing reference, area, bedrooms and budget, and works out the portal from the email.</p>
+  <p class="small">Orqad AI CRM reads the name, phone, email, listing reference, area, bedrooms and budget, and works out the portal from the email.</p>
 </section>
 
 <section id="portals">
@@ -290,7 +290,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <div class="cards">
     <div class="card"><h4>Works today <span class="pill live">Now</span></h4><p>Your lead email address (section 13). Set up in a few minutes.</p></div>
     <div class="card"><h4>Your API key <span class="pill live">Now</span></h4><p>Paste your portal's API credentials. Devmate switches the connection on and the page changes to "Connected ✓".</p></div>
-    <div class="card"><h4>One-click Connect <span class="pill soon">After approval</span></h4><p>Press Connect and sign in. Available once the portal approves PropMate as a partner. Press "Tell me when it's ready".</p></div>
+    <div class="card"><h4>One-click Connect <span class="pill soon">After approval</span></h4><p>Press Connect and sign in. Available once the portal approves Orqad AI CRM as a partner. Press "Tell me when it's ready".</p></div>
   </div>
   <h3>Where to find your API key</h3>
   <ul>
@@ -304,9 +304,9 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <h2>15. Google Ads and Meta (Facebook, Instagram) lead ads</h2>
   <h3>Google Ads lead forms <span class="pill live">Working</span></h3>
   <ol class="steps">
-    <li><div><b>Connect in PropMate</b><p>Integrations → Google Ads lead forms → "Connect Google Ads". Copy the Webhook URL and Key.</p></div></li>
+    <li><div><b>Connect in Orqad AI CRM</b><p>Integrations → Google Ads lead forms → "Connect Google Ads". Copy the Webhook URL and Key.</p></div></li>
     <li><div><b>Paste in Google Ads</b><p>Edit your lead form → Lead delivery options → Webhook integration → paste both.</p></div></li>
-    <li><div><b>Send test data</b><p>"Google Ads test lead received ✓" appears in PropMate. Save the form. Use the same URL and key for every form.</p></div></li>
+    <li><div><b>Send test data</b><p>"Google Ads test lead received ✓" appears in Orqad AI CRM. Save the form. Use the same URL and key for every form.</p></div></li>
   </ol>
   <h3>Meta lead ads <span class="pill soon">Connect coming</span></h3>
   <p>A "Connect Facebook Page" button is coming. Until then, use a webhook (section 16) with Make's or Zapier's Facebook Lead Ads trigger, with source set to Meta.</p>
@@ -320,26 +320,26 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
     <li><div><b>Send any common fields</b><p>name / full_name / first_name, phone / mobile, email, message, budget, area, reference, as JSON or a form post. Leads show under the webhook within seconds.</p></div></li>
   </ol>
   <h3>Using Zapier</h3>
-  <p>Zapier has no Property Finder, Bayut or Dubizzle app, so use the lead email address for portals. For other tools: Create Zap → trigger (e.g. TikTok Lead Generation, LinkedIn Lead Gen Forms) → action "Webhooks by Zapier → POST" to your PropMate webhook address.</p>
+  <p>Zapier has no Property Finder, Bayut or Dubizzle app, so use the lead email address for portals. For other tools: Create Zap → trigger (e.g. TikTok Lead Generation, LinkedIn Lead Gen Forms) → action "Webhooks by Zapier → POST" to your Orqad AI CRM webhook address.</p>
   <div class="tbl"><table>
-    <thead><tr><th></th><th>Direct in PropMate</th><th>Through Zapier</th></tr></thead>
+    <thead><tr><th></th><th>Direct in Orqad AI CRM</th><th>Through Zapier</th></tr></thead>
     <tbody>
       <tr><td>Cost</td><td>Included</td><td>A Zapier plan</td></tr>
       <tr><td>Speed</td><td>Seconds</td><td>Seconds to 15 minutes, by plan</td></tr>
-      <tr><td>Setup</td><td>Copy and paste in PropMate</td><td>Build and maintain a Zap per source</td></tr>
-      <tr><td>When it breaks</td><td>PropMate shows what arrived and why</td><td>Often silently, in Zapier</td></tr>
+      <tr><td>Setup</td><td>Copy and paste in Orqad AI CRM</td><td>Build and maintain a Zap per source</td></tr>
+      <tr><td>When it breaks</td><td>Orqad AI CRM shows what arrived and why</td><td>Often silently, in Zapier</td></tr>
     </tbody>
   </table></div>
 </section>
 
 <section id="rest">
   <p class="eyebrow">Developers</p>
-  <h2>17. PropMate API</h2>
+  <h2>17. Orqad AI CRM API</h2>
   <p class="lede">One key adds leads and reads or changes leads, tasks, listings, projects, pipeline, reports and team.</p>
   <div class="tbl"><table>
     <thead><tr><th>Key</th><th>Where</th><th>Access</th></tr></thead>
     <tbody>
-      <tr><td>Company API key <code>pm_live_</code></td><td>Settings → PropMate API (owners, managers)</td><td>The whole company</td></tr>
+      <tr><td>Company API key <code>pm_live_</code></td><td>Settings → Orqad AI CRM API (owners, managers)</td><td>The whole company</td></tr>
       <tr><td>Personal token <code>pm_pat_</code></td><td>Settings → Create token</td><td>That person's access; Read only or Read and write</td></tr>
     </tbody>
   </table></div>
@@ -355,7 +355,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
       <tr><td>Team</td><td><code>GET /api/v1/team</code></td><td><code>POST /api/v1/team/targets</code></td></tr>
     </tbody>
   </table></div>
-<pre><code>curl "https://propmate.devmatesolutions.com/api/v1/tasks?when=today" \
+<pre><code>curl "https://orqadcrm.devmatesolutions.com/api/v1/tasks?when=today" \
   -H "Authorization: Bearer pm_live_YOUR_KEY"</code></pre>
   <p class="small">Full reference: <span class="path">/api/v1/openapi.json</span>. Errors come back as <code>{"error": "…"}</code>: 400 fix the request, 401 wrong key, 403 not allowed, 404 not found.</p>
 </section>
@@ -364,7 +364,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <h2>18. Coming soon</h2>
   <p>These cards show <span class="pill soon">Coming soon</span>. Press <b>Request activation</b> and Devmate contacts you; "Contact support" sends any other message.</p>
   <div class="cards">
-    <div class="card"><h4>Cloud calling and recording</h4><p>Call from PropMate with a UAE number.</p></div>
+    <div class="card"><h4>Cloud calling and recording</h4><p>Call from Orqad AI CRM with a UAE number.</p></div>
     <div class="card"><h4>WhatsApp Business inbox</h4><p>Shared team inbox, templates, auto-replies.</p></div>
     <div class="card"><h4>Bulk SMS, email, WhatsApp</h4><p>Send a launch or price drop to a list.</p></div>
     <div class="card"><h4>Publish to portals</h4><p>One feed to Property Finder, Bayut, Dubizzle.</p></div>
@@ -379,7 +379,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <ul>
     <li><b>Your plan:</b> users in use of your seats, renewal date.</li>
     <li><b>Team:</b> add members, roles, RERA card, lead routing.</li>
-    <li><b>PropMate API:</b> company key, examples, all endpoints.</li>
+    <li><b>Orqad AI CRM API:</b> company key, examples, all endpoints.</li>
     <li><b>AI assistant:</b> provider key and model.</li>
     <li><b>Connect outside AI apps:</b> personal tokens and setup snippets.</li>
   </ul>
@@ -397,7 +397,7 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   <h3>Switching on lead email addresses (one time, with Brevo)</h3>
   <ol class="steps">
     <li><div><b>DNS</b><p>For <span class="path">leads.propmate.devmatesolutions.com</span> add MX records: priority 10 <code>inbound1.sendinblue.com</code> and priority 20 <code>inbound2.sendinblue.com</code>. Verify the domain in Brevo.</p></div></li>
-    <li><div><b>Brevo inbound webhook</b><p>Type inbound, event inboundEmailProcessed, domain as above, URL <span class="path">https://propmate.devmatesolutions.com/api/inbound/email?secret=…</span> (the INBOUND_EMAIL_SECRET value).</p></div></li>
+    <li><div><b>Brevo inbound webhook</b><p>Type inbound, event inboundEmailProcessed, domain as above, URL <span class="path">https://orqadcrm.devmatesolutions.com/api/inbound/email?secret=…</span> (the INBOUND_EMAIL_SECRET value).</p></div></li>
     <li><div><b>Vercel</b><p>Add INBOUND_EMAIL_DOMAIN and INBOUND_EMAIL_SECRET (from .env.local), then redeploy. The lead email page then shows each company's address.</p></div></li>
   </ol>
   <h3>Approvals for one-click Connect</h3>
@@ -407,4 +407,4 @@ footer .inner{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area
   </main>
 </div>
 
-<footer><div class="inner">PropMate is a product of Devmate Solutions · propmate.devmatesolutions.com · Guide version December 2026. Third-party screens (portals, Google, Meta, Zapier) can change; check their help pages if a screen looks different.</div></footer>
+<footer><div class="inner">Orqad AI CRM is a product of Devmate Solutions · orqadcrm.devmatesolutions.com · Guide version December 2026. Third-party screens (portals, Google, Meta, Zapier) can change; check their help pages if a screen looks different.</div></footer>

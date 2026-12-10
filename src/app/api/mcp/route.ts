@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
           result: {
             protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "propmate", title: "Orqad AI CRM", version: "1.0.0" },
+            serverInfo: { name: "orqad-ai", title: "Orqad AI CRM", version: "1.0.0" },
             instructions: `${SERVER_INSTRUCTIONS} You are connected as ${session.user.name} (${session.user.role}) at ${session.org.name}.`,
           },
         };

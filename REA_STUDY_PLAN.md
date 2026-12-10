@@ -58,7 +58,7 @@ REA's own disclaimer forbids copying proprietary code, bypassing logins, or brea
 - Calling their private APIs, scraping customer data, bypassing logins/limits, or using someone else's account.
 - Signing up under a false identity, if their terms forbid competitors.
 
-**Rule for the team:** REA output is **research notes**. Engineers who build PropMate write everything fresh from *our* spec ("clean-room" approach). This keeps Devmate's IP clean.
+**Rule for the team:** REA output is **research notes**. Engineers who build Orqad AI CRM (formerly PropMate) write everything fresh from *our* spec ("clean-room" approach). This keeps Devmate's IP clean.
 
 ---
 
