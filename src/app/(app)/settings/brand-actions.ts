@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
+import { canSee } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { removeBrandImage, saveBrandImage } from "@/server/brand";
@@ -15,7 +16,7 @@ async function target(kind: BrandImageKind, userId?: string) {
   const s = await requireUser();
   if (kind === "photo") {
     if (!userId || userId === s.user.id) return { orgId: s.org.id, userId: s.user.id };
-    if (!canManage(s.user.role)) return null;
+    if (!canManage(s.user.role) || !canSee(s, userId)) return null;
     const [mate] = await db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.id, userId), eq(schema.users.orgId, s.org.id))).limit(1);
     return mate ? { orgId: s.org.id, userId: mate.id } : null;
   }

@@ -4,8 +4,8 @@ import { db, schema } from "./db";
 import { canManage } from "./auth";
 import { leadScope } from "./leads/access";
 import { dealScope } from "./deals";
+import { inTeam, type Session } from "./team";
 
-type Session = { user: schema.User; org: schema.Organization };
 
 export const RANGES = {
   today: { label: "Today", days: 1 },
@@ -43,6 +43,7 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
   const taskOwner = manager ? opts.agentId : session.user.id;
   const taskScope = and(
     eq(schema.tasks.orgId, session.org.id),
+    inTeam(session, schema.tasks.assignedToId),
     taskOwner ? eq(schema.tasks.assignedToId, taskOwner) : undefined,
   );
 
@@ -60,7 +61,8 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
     eq(A.orgId, session.org.id),
     eq(A.type, "call"),
     gte(A.createdAt, start),
-    manager ? (opts.agentId ? eq(A.userId, opts.agentId) : undefined) : eq(A.userId, session.user.id),
+    inTeam(session, A.userId),
+    manager && opts.agentId ? eq(A.userId, opts.agentId) : undefined,
   );
   const durationSql = sql`coalesce((${A.meta}->>'durationSec')::int, 0)`;
   const responseSecs = sql`extract(epoch from (${L.firstResponseAt} - ${L.createdAt}))`;
@@ -195,7 +197,7 @@ export async function loadDashboard(session: Session, opts: { range: RangeKey; a
           })
           .from(schema.users)
           .leftJoin(L, and(eq(L.assignedToId, schema.users.id), gte(L.createdAt, start)))
-          .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true)))
+          .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true), inTeam(session, schema.users.id)))
           .groupBy(schema.users.id)
           .orderBy(desc(sql`10`), desc(sql`count(${L.id}) filter (where ${L.status} = 'won')`), desc(count(L.id)))
       : Promise.resolve([]),

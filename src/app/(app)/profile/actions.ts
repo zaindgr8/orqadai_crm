@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { canSee } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 
@@ -19,7 +20,7 @@ const Input = z.object({
 /** Save an agent profile: your own, or a teammate's if you manage the team. */
 export async function saveAgentProfileAction(userId: string, _: { error?: string; ok?: string } | undefined, fd: FormData) {
   const s = await requireUser();
-  if (userId !== s.user.id && !canManage(s.user.role)) return { error: "Only managers can change someone else's profile." };
+  if (userId !== s.user.id && (!canManage(s.user.role) || !canSee(s, userId))) return { error: "Only managers can change someone else's profile." };
   const p = Input.safeParse(Object.fromEntries(["title", "bio", "languages", "areas", "brokerCardNo", "years"].map((k) => [k, String(fd.get(k) ?? "")])));
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Check the form" };
   const { brokerCardNo, ...profile } = p.data;

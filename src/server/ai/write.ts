@@ -1,5 +1,6 @@
 import "server-only";
 import { desc, eq } from "drizzle-orm";
+import type { Session } from "../team";
 import { db, schema } from "@/server/db";
 import { geminiConfigured, geminiJson } from "@/engage/lib/ai/gemini";
 import { getBrand } from "@/server/brand";
@@ -13,7 +14,6 @@ import { ProviderError, targetLabel, writeText } from "./providers";
 
 /** The "Generate with AI" buttons: one text field at a time, written from what is on screen. */
 
-type Session = { user: schema.User; org: schema.Organization };
 type Rule = { ask: string; max: number; oneLine?: boolean; /** printed to clients: no claims or made-up numbers */ strict?: boolean };
 
 const RULES: Record<WriteKind, Rule> = {
@@ -88,12 +88,12 @@ async function facts(s: Session, fields: Record<string, string>, ref: { leadId?:
 }
 
 /** Plain text from the person's or company's AI, or the built-in one. */
-async function ask(s: Session, prompt: string): Promise<{ text: string } | { error: string }> {
+export async function askAi(s: Session, prompt: string, system = SYSTEM): Promise<{ text: string } | { error: string }> {
   let problem = "";
   const own = await loadAiConfig(s.org.id, s.user.id).catch(() => null);
   if (own) {
     try {
-      const r = await writeText(own, own.key, own.model, SYSTEM, prompt);
+      const r = await writeText(own, own.key, own.model, system, prompt);
       if (r.text.trim()) return { text: r.text };
       problem = `${targetLabel(own)} didn't return any text. Try again.`;
     } catch (e) {
@@ -103,7 +103,7 @@ async function ask(s: Session, prompt: string): Promise<{ text: string } | { err
   if (geminiConfigured) {
     try {
       const { data } = await geminiJson<{ text?: string }>({
-        system: SYSTEM,
+        system,
         prompt,
         temperature: 0.7,
         schema: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] },
@@ -125,7 +125,7 @@ export async function writeField(
   const rule = RULES[kind];
   const known = await facts(s, input.fields, input);
   const current = input.current?.trim();
-  const r = await ask(
+  const r = await askAi(
     s,
     [
       `WRITE: ${rule.ask}`,

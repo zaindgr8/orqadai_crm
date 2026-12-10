@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { PageHeader } from "@/components/ui";
@@ -14,7 +15,7 @@ export default async function NewLeadPage() {
     ? await db
         .select({ id: schema.users.id, name: schema.users.name })
         .from(schema.users)
-        .where(eq(schema.users.orgId, session.org.id))
+        .where(and(eq(schema.users.orgId, session.org.id), inTeam(session, schema.users.id)))
         .orderBy(schema.users.name)
     : [];
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { nowMs, TASK_TYPE_LABELS, TASK_TYPE_STYLES } from "@/lib/labels";
@@ -35,7 +36,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const gridStart = monthStart - firstWeekday * DAY;
   const weeks = Math.ceil((firstWeekday + (monthEnd - monthStart) / DAY) / 7);
 
-  const owner = team ? undefined : eq(schema.tasks.assignedToId, session.user.id);
+  const owner = team ? inTeam(session, schema.tasks.assignedToId) : eq(schema.tasks.assignedToId, session.user.id);
   const rows = await db
     .select({ task: schema.tasks, leadName: schema.leads.name, agentName: schema.users.name })
     .from(schema.tasks)

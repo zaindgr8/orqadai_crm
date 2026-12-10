@@ -10,6 +10,7 @@ import { dealScope, splitCommission } from "../deals";
 import { areaName, bedsLabel, getReellyKey, handoverLabel, handoverYear, paymentPlanSummary, ReellyError, reellyCatalogue, reellyProject, regionName } from "../reelly";
 import { LOST_REASON_LABELS, SOURCE_LABELS, STATUS_LABELS, TASK_TYPE_LABELS } from "@/lib/labels";
 import type { McpSession } from "./auth";
+import { inTeam } from "../team";
 
 /* ---------- shared helpers ---------- */
 
@@ -76,7 +77,7 @@ async function findMember(s: McpSession, who: string) {
   const rows = await db
     .select({ id: schema.users.id, name: schema.users.name })
     .from(schema.users)
-    .where(and(eq(schema.users.orgId, s.org.id), eq(schema.users.isActive, true), isId ? eq(schema.users.id, who) : ilike(schema.users.name, `%${who}%`)))
+    .where(and(eq(schema.users.orgId, s.org.id), eq(schema.users.isActive, true), inTeam(s, schema.users.id), isId ? eq(schema.users.id, who) : ilike(schema.users.name, `%${who}%`)))
     .limit(3);
   if (rows.length === 0) throw new ToolError(`No active team member matches "${who}". Use list_team to see names.`);
   if (rows.length > 1) throw new ToolError(`"${who}" matches several people: ${rows.map((r) => r.name).join(", ")}. Be more specific.`);
@@ -103,7 +104,7 @@ const tools: Tool[] = [
     name: "find_leads",
     title: "Find leads",
     description:
-      "Search the CRM's leads. Filter by text (name, phone, email, area), status, source, agent, creation dates, leads not called yet, or leads with no activity for N days. Agents only see their own leads; owners and managers see the whole company.",
+      "Search the CRM's leads. Filter by text (name, phone, email, area), status, source, agent, creation dates, leads not called yet, or leads with no activity for N days. Agents only see their own leads, heads and managers their team's, owners the whole company.",
     readOnly: true,
     input: z.object({
       query: z.string().optional().describe("Free text: name, phone, email or area"),
@@ -215,7 +216,7 @@ const tools: Tool[] = [
         .from(T)
         .leftJoin(schema.leads, eq(schema.leads.id, T.leadId))
         .leftJoin(schema.users, eq(schema.users.id, T.assignedToId))
-        .where(and(eq(T.orgId, s.org.id), eq(T.done, false), team ? undefined : eq(T.assignedToId, s.user.id), range, a.type ? eq(T.type, a.type) : undefined))
+        .where(and(eq(T.orgId, s.org.id), eq(T.done, false), team ? inTeam(s, T.assignedToId) : eq(T.assignedToId, s.user.id), range, a.type ? eq(T.type, a.type) : undefined))
         .orderBy(asc(T.dueAt))
         .limit(a.limit);
       return {
@@ -235,7 +236,7 @@ const tools: Tool[] = [
       const T = schema.tasks;
       const now = new Date();
       const in7 = new Date(Date.now() + 7 * DAY);
-      const taskOwner = canManage(s.user.role) ? undefined : eq(T.assignedToId, s.user.id);
+      const taskOwner = inTeam(s, T.assignedToId);
       const [byStatus, [snap], [tasks]] = await Promise.all([
         db.select({ status: L.status, n: sql<number>`count(*)`.mapWith(Number) }).from(L).where(leadScope(s)).groupBy(L.status),
         db
@@ -467,7 +468,7 @@ const tools: Tool[] = [
           open_leads: sql<number>`(select count(*) from leads l where l.assigned_to_id = users.id and l.status not in ('won','lost'))`.mapWith(Number),
         })
         .from(schema.users)
-        .where(and(eq(schema.users.orgId, s.org.id), eq(schema.users.isActive, true)))
+        .where(and(eq(schema.users.orgId, s.org.id), eq(schema.users.isActive, true), inTeam(s, schema.users.id)))
         .orderBy(asc(schema.users.name)),
   },
 
@@ -527,7 +528,7 @@ const tools: Tool[] = [
     readOnly: false,
     input: z.object({ task_id: z.uuid() }),
     run: async (s, a: { task_id: string }) => {
-      const owner = canManage(s.user.role) ? undefined : eq(schema.tasks.assignedToId, s.user.id);
+      const owner = inTeam(s, schema.tasks.assignedToId);
       const [t] = await db
         .update(schema.tasks)
         .set({ done: true, completedAt: new Date() })

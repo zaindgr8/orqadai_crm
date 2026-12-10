@@ -37,7 +37,7 @@ export async function authenticateApi(req: Request, opts: { allowInactive?: bool
     .orderBy(asc(schema.users.createdAt))
     .limit(1);
   if (!owner) return null;
-  return { user: { ...owner, name: "Orqad AI CRM API" }, org, readOnly: false, via: "company_key" };
+  return { user: { ...owner, name: "Orqad AI CRM API" }, org, team: null, readOnly: false, via: "company_key" };
 }
 
 type Route = { method: "GET" | "POST" | "PATCH"; path: string; tool: string; summary: string; tag: string; id?: string; created?: boolean };

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
+import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { loadReport, parseReportFilters } from "@/server/reports";
 import { LOST_REASON_LABELS, nowMs, SOURCE_GROUPS, SOURCE_LABELS, STATUS_LABELS } from "@/lib/labels";
 import { Initials, PageHeader } from "@/components/ui";
+import { AiInsight } from "@/components/ai-insight";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -21,7 +23,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const [r, team] = await Promise.all([
     loadReport(session, f),
     manager
-      ? db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(eq(schema.users.orgId, session.org.id)).orderBy(asc(schema.users.name))
+      ? db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(and(eq(schema.users.orgId, session.org.id), inTeam(session, schema.users.id))).orderBy(asc(schema.users.name))
       : Promise.resolve([]),
   ]);
 
@@ -117,6 +119,15 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </div>
         ))}
       </div>
+
+      <AiInsight
+        key={qs}
+        className="mt-6"
+        title="AI analysis"
+        hint="What these numbers say, and what to change."
+        button="Explain this report"
+        input={{ kind: "report", from: f.fromKey, to: f.toKey, agent: f.agentId ?? undefined, source: f.source ?? undefined }}
+      />
 
       {/* By agent */}
       <Section title="By agent" subtitle="Who is turning leads into deals">

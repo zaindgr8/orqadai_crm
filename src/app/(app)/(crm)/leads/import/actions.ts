@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { loadAiConfig } from "@/server/ai/agent";
@@ -246,7 +247,7 @@ export async function importLeadsAction(rows: unknown[], options: z.input<typeof
   const team = await db
     .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email })
     .from(schema.users)
-    .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true)));
+    .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true), manager ? inTeam(session, schema.users.id) : undefined));
   const byKey = new Map<string, string>();
   const firstNames = new Map<string, string[]>();
   for (const u of team) {

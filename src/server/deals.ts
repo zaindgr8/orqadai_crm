@@ -1,14 +1,11 @@
 import "server-only";
 import { and, eq, type SQL } from "drizzle-orm";
 import { db, schema } from "./db";
-import { canManage } from "./auth";
+import { inTeam, type Session } from "./team";
 
-type Session = { user: schema.User; org: schema.Organization };
-
-/** Managers see every deal in the company, agents only their own. */
+/** Owners see every deal, heads and managers their team's, agents only their own. */
 export function dealScope(session: Session): SQL {
-  const inOrg = eq(schema.deals.orgId, session.org.id);
-  return canManage(session.user.role) ? inOrg : and(inOrg, eq(schema.deals.agentId, session.user.id))!;
+  return and(eq(schema.deals.orgId, session.org.id), inTeam(session, schema.deals.agentId))!;
 }
 
 export async function getAccessibleDeal(session: Session, id: string) {

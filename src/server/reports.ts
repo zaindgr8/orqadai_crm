@@ -2,8 +2,8 @@ import "server-only";
 import { and, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "./db";
 import { leadScope } from "./leads/access";
+import { inTeam, type Session } from "./team";
 
-type Session = { user: schema.User; org: schema.Organization };
 export type ReportFilters = { from: Date; to: Date; agentId: string | null; source: schema.LeadSource | null };
 
 const DUBAI = 4 * 3_600_000;
@@ -52,7 +52,8 @@ export async function loadReport(session: Session, f: ReportFilters) {
     eq(A.orgId, session.org.id),
     gte(A.createdAt, f.from),
     lt(A.createdAt, f.to),
-    f.agentId ? eq(A.userId, f.agentId) : session.user.role === "agent" ? eq(A.userId, session.user.id) : undefined,
+    inTeam(session, A.userId),
+    f.agentId ? eq(A.userId, f.agentId) : undefined,
   );
 
   const [[totals], byAgent, bySource, byStatus, byLost, activityByUser] = await Promise.all([

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { and, asc, count, desc, eq, isNull } from "drizzle-orm";
+import { loadPeople } from "@/server/team";
+import { leads, LEVELS } from "@/lib/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { Initials, PageHeader } from "@/components/ui";
@@ -23,6 +25,8 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const session = await requireUser();
   const manager = canManage(session.user.role);
+  // The company key opens everything, so it's only for people who may see everything.
+  const fullAccess = manager && !session.team;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
 
@@ -50,7 +54,7 @@ export default async function SettingsPage() {
     .orderBy(desc(schema.apiTokens.createdAt));
 
   const pick = (r: Omit<schema.AiSettings, "orgId" | "autoAct" | "encryptedKey" | "updatedById" | "updatedAt">) => ({ provider: r.provider, providerName: r.providerName, baseUrl: r.baseUrl, model: r.model, keyLast4: r.keyLast4 });
-  const [company, mine, brand] = await Promise.all([companyAi(session.org.id), personalAi(session.user.id), getBrand(session.org.id, session.user.id)]);
+  const [{ people }, company, mine, brand] = await Promise.all([loadPeople(session.org.id), companyAi(session.org.id), personalAi(session.user.id), getBrand(session.org.id, session.user.id)]);
 
   const [rot] = await db.select().from(schema.leadRotation).where(eq(schema.leadRotation.orgId, session.org.id)).limit(1);
   const rotation: RotationValues = {
@@ -68,7 +72,7 @@ export default async function SettingsPage() {
   };
 
   const example = `curl -X POST ${origin}/api/v1/leads \\
-  -H "Authorization: Bearer ${manager ? session.org.apiKey : "<your key or token>"}" \\
+  -H "Authorization: Bearer ${fullAccess ? session.org.apiKey : "<your key or token>"}" \\
   -H "content-type: application/json" \\
   -d '{"name":"Test Lead","phone":"0501112233","source":"website","area":"JVC","budgetMax":1200000}'`;
 
@@ -118,7 +122,7 @@ export default async function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section id="team" className="card min-w-0 scroll-mt-6 p-5">
           <h2 className="font-semibold">Team</h2>
-          <p className="text-xs text-slate-500">Agents with lead routing on receive new leads by round-robin.</p>
+          <p className="text-xs text-slate-500">Agents with lead routing on receive new leads by round-robin. <Link href="/team" className="text-brand hover:underline">See who reports to whom</Link></p>
           <ul className="mt-4 divide-y divide-line">
             {team.map((m) => (
               <li key={m.id} className="flex items-center gap-3 py-3">
@@ -132,7 +136,7 @@ export default async function SettingsPage() {
                   {brand.ready && (manager || m.id === session.user.id) && <Link href={m.id === session.user.id ? "/profile" : `/profile/${m.id}`} className="text-xs text-brand hover:underline">Agent profile</Link>}
                 </div>
                 <div className="text-right text-xs">
-                  <p className="capitalize">{m.role} · {m.open} leads</p>
+                  <p>{LEVELS[people.find((p) => p.id === m.id)?.level ?? m.role].label} · {m.open} leads</p>
                   {manager ? (
                     <form action={toggleRoutingAction.bind(null, m.id)}>
                       <button className={m.receivesLeads ? "text-brand hover:underline" : "text-slate-400 hover:underline"}>
@@ -146,7 +150,7 @@ export default async function SettingsPage() {
               </li>
             ))}
           </ul>
-          {manager && <TeamForm canAddManager={session.user.role === "owner"} />}
+          {manager && <TeamForm owner={session.user.role === "owner"} bosses={people.filter((p) => leads(p.level) && p.level !== "owner")} />}
         </section>
 
         <section id="api" className="card min-w-0 scroll-mt-6 p-5">
@@ -155,20 +159,20 @@ export default async function SettingsPage() {
             One key for everything: add leads from your website, Property Finder, Bayut, Meta or Zapier, and read or change leads, tasks, listings, projects, pipeline
             and reports from your own systems. Duplicates are merged automatically.
           </p>
-          {manager ? (
+          {fullAccess ? (
             <>
               <p className="label mt-4">Company API key</p>
               <code className="block break-all rounded-lg bg-canvas px-3 py-2 font-mono text-xs">{session.org.apiKey}</code>
               <p className="mt-1 text-xs text-slate-500">Full access to your company&apos;s data. Keep it on your server or in Zapier, never in a web page.</p>
             </>
           ) : (
-            <p className="mt-4 text-sm text-slate-500">Ask a manager for the company API key, or create your own personal token below. It sees only what you can see.</p>
+            <p className="mt-4 text-sm text-slate-500">Ask the owner for the company API key, or create your own personal token below. It sees only what you can see.</p>
           )}
           <p className="label mt-4">Add a lead</p>
           <pre className="overflow-x-auto rounded-lg bg-ink p-3 font-mono text-xs text-white/90">{example}</pre>
           <p className="label mt-4">Read data, e.g. today&apos;s tasks</p>
           <pre className="overflow-x-auto rounded-lg bg-ink p-3 font-mono text-xs text-white/90">{`curl ${origin}/api/v1/tasks?when=today \\
-  -H "Authorization: Bearer ${manager ? session.org.apiKey : "<your key or token>"}"`}</pre>
+  -H "Authorization: Bearer ${fullAccess ? session.org.apiKey : "<your key or token>"}"`}</pre>
           <details className="mt-4 text-sm">
             <summary className="cursor-pointer font-medium text-brand">All {ROUTES.length + 1} endpoints</summary>
             <ul className="mt-2 space-y-1 font-mono text-xs">

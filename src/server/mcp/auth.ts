@@ -3,8 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "../db";
 import { orgHasAccess } from "../auth";
+import { teamOf, type Session } from "../team";
 
-export type McpSession = { user: schema.User; org: schema.Organization };
+export type McpSession = Session;
 export type TokenSession = McpSession & { readOnly: boolean };
 
 export function hashToken(token: string) {
@@ -46,5 +47,5 @@ export async function authenticateBearer(header: string | null): Promise<TokenSe
   if (!row.token.lastUsedAt || Date.now() - row.token.lastUsedAt.getTime() > 60_000) {
     await db.update(schema.apiTokens).set({ lastUsedAt: new Date() }).where(eq(schema.apiTokens.id, row.token.id));
   }
-  return { user: row.user, org: row.org, readOnly: row.token.readOnly };
+  return { user: row.user, org: row.org, team: await teamOf(row.user), readOnly: row.token.readOnly };
 }

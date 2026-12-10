@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { getAccessibleLead } from "@/server/leads/access";
+import { dealProjects, projectForDeal } from "./projects";
 import { getAccessibleDeal } from "@/server/deals";
 
 export type DealFormState = { error?: string } | undefined;
@@ -32,13 +34,20 @@ const DealForm = z.object({
   commissionPct: pct(100),
   agentSharePct: pct(100),
   coBroker: text,
-  coBrokerSharePct: pct(100),
+  // The browser leaves this out when there is no co-broker.
+  coBrokerSharePct: pct(100).optional().default(0),
   agentId: text,
   projectId: text,
   invoiceNo: text,
   bookedAt: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the booking date"),
   notes: text,
 });
+
+/** Projects for the deal form's list. */
+export async function dealProjectsAction() {
+  const session = await requireUser();
+  return dealProjects(session.org.id);
+}
 
 export async function createDealAction(_: DealFormState, formData: FormData): Promise<DealFormState> {
   const session = await requireUser();
@@ -52,14 +61,11 @@ export async function createDealAction(_: DealFormState, formData: FormData): Pr
 
   let agentId = manager ? (f.agentId ?? lead?.assignedToId ?? session.user.id) : session.user.id;
   if (manager && agentId) {
-    const [member] = await db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.id, agentId), eq(schema.users.orgId, session.org.id))).limit(1);
+    const [member] = await db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.id, agentId), eq(schema.users.orgId, session.org.id), inTeam(session, schema.users.id))).limit(1);
     if (!member) agentId = session.user.id;
   }
-  let projectId = f.projectId ?? null;
-  if (projectId) {
-    const [p] = await db.select({ id: schema.projects.id }).from(schema.projects).where(and(eq(schema.projects.id, projectId), eq(schema.projects.orgId, session.org.id))).limit(1);
-    if (!p) projectId = null;
-  }
+  const projectId = f.projectId ? await projectForDeal(session.org.id, f.projectId) : null;
+  if (f.projectId && !projectId) return { error: "That project couldn't be found. Pick it from the list again." };
 
   const commissionBps = Math.round(f.commissionPct * 100);
   const commission = Math.round((f.dealValue * commissionBps) / 10_000);

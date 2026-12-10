@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { canSee } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { getBrand } from "@/server/brand";
@@ -19,7 +20,7 @@ export const maxDuration = 120;
 export default async function ProfilePage({ params }: PageProps<"/profile/[[...id]]">) {
   const s = await requireUser();
   const [id = s.user.id, extra] = (await params).id ?? [];
-  if (extra || !z.uuid().safeParse(id).success || (id !== s.user.id && !canManage(s.user.role))) notFound();
+  if (extra || !z.uuid().safeParse(id).success || (id !== s.user.id && (!canManage(s.user.role) || !canSee(s, id)))) notFound();
   const [user] = await db.select().from(schema.users).where(and(eq(schema.users.id, id), eq(schema.users.orgId, s.org.id))).limit(1);
   if (!user) notFound();
   const brand = await getBrand(s.org.id, user.id);

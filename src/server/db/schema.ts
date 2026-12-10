@@ -761,6 +761,26 @@ export const agentProfiles = pgTable("agent_profiles", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Each person's place in the company: level, department and who they report to. */
+export const teamMembers = pgTable(
+  "team_members",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** head, manager, agent or support. What they may do still comes from users.role. */
+    level: text("level").notNull(),
+    department: text("department"),
+    /** Null means they report to the owner. */
+    managerId: uuid("manager_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("team_members_org_idx").on(t.orgId)],
+);
+
 /** How the company's brochures look. */
 export const brandSettings = pgTable("brand_settings", {
   orgId: uuid("org_id")

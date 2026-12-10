@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
+import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { nowMs, PRIORITY_STYLES, TASK_TYPE_LABELS, TASK_TYPE_STYLES, timeAgo } from "@/lib/labels";
@@ -15,7 +16,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   const showAll = sp.scope === "team" && canManage(session.user.role);
 
   const scope = showAll
-    ? eq(schema.tasks.orgId, session.org.id)
+    ? and(eq(schema.tasks.orgId, session.org.id), inTeam(session, schema.tasks.assignedToId))
     : and(eq(schema.tasks.orgId, session.org.id), eq(schema.tasks.assignedToId, session.user.id));
 
   const rows = await db

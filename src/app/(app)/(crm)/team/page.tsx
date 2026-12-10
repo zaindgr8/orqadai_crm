@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
-import { nowMs } from "@/lib/labels";
+import { formatMoney, nowMs, timeAgo } from "@/lib/labels";
+import { LEVELS, reportsUnder, type Level } from "@/lib/team";
+import { addUp, canSee, loadPeople, loadProgress, NO_PROGRESS, type Person, type Progress } from "@/server/team";
+import { TeamForm } from "@/app/(app)/settings/team-form";
+import { PlaceForm } from "./place-form";
+import { Bar, LevelPill } from "./parts";
 import { Initials, PageHeader } from "@/components/ui";
 import { saveTargetAction } from "@/app/(app)/team-actions";
 
@@ -26,11 +31,11 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const title = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
   const A = schema.activities;
-  const people = await db
-    .select({ id: schema.users.id, name: schema.users.name, role: schema.users.role })
-    .from(schema.users)
-    .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true), manager ? undefined : eq(schema.users.id, session.user.id)))
-    .orderBy(asc(schema.users.name));
+  const { people: everyone, ready } = await loadPeople(session.org.id);
+  const people = everyone.filter((p) => canSee(session, p.id));
+  const progress = manager ? await loadProgress(session.org.id, people.map((p) => p.id), from, to) : null;
+  const owner = session.user.role === "owner";
+  const bosses = everyone.filter((p) => p.level === "head" || p.level === "manager");
 
   const [targets, acts, deals, att, todayAtt] = await Promise.all([
     db.select().from(schema.targets).where(and(eq(schema.targets.orgId, session.org.id), eq(schema.targets.month, month))),
@@ -60,14 +65,14 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
 
   const t = (uid: string) => targets.find((x) => x.userId === uid);
   const a = (uid: string) => acts.find((x) => x.userId === uid);
-  const checkedInToday = todayAtt.length;
+  const checkedInToday = todayAtt.filter((x) => people.some((p) => p.id === x.userId)).length;
   const hhmm = (d: Date | null) => (d ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }) : "—");
 
   return (
     <>
       <PageHeader
         title="Team"
-        subtitle={manager ? "Monthly targets, progress and attendance" : "Your targets and attendance"}
+        subtitle={manager ? "Structure, progress, targets and attendance" : "Your targets and attendance"}
         actions={
           <div className="flex items-center gap-2">
             <Link href={{ query: { month: prev } }} className="btn-secondary h-9 px-3" aria-label="Previous month">←</Link>
@@ -76,6 +81,25 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
           </div>
         }
       />
+
+      {progress && (
+        <section className="card mb-6 p-5">
+          <h2 className="font-bold">Who reports to whom</h2>
+          <p className="mb-4 text-xs text-slate-500">
+            Numbers are for {title}. Heads and managers show their whole team added up. Open anyone to see what they&apos;ve been doing.
+          </p>
+          {owner && ready && bosses.length > 0 && !everyone.some((p) => p.managerId) && (
+            <p className="mb-4 rounded-lg bg-sand px-4 py-3 text-sm">
+              Everyone reports to you for now, and managers see the whole company. Press <b>Change</b> on a person to put them under a head or manager. From then on, each one sees only their own team.
+            </p>
+          )}
+          <Tree people={people} everyone={everyone} progress={progress} bosses={bosses} canEdit={owner && ready} currency={session.org.currency} now={now} />
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-medium text-brand">Add a team member</summary>
+            <TeamForm owner={owner} bosses={owner ? bosses : []} />
+          </details>
+        </section>
+      )}
 
       {manager && (
         <section className="card mb-6 p-5">
@@ -122,14 +146,14 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                 <div className="mb-3 flex flex-wrap items-center gap-3">
                   <Initials name={p.name} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{p.name}</p>
-                    <p className="text-xs text-slate-500"><span className="capitalize">{p.role}</span> · {days} {days === 1 ? "day" : "days"} checked in this month</p>
+                    <Link href={`/team/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
+                    <p className="text-xs text-slate-500">{LEVELS[p.level].label}{p.department ? ` · ${p.department}` : ""} · {days} {days === 1 ? "day" : "days"} checked in this month</p>
                   </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <Progress label="Calls" done={done.calls} target={tg?.calls ?? 0} />
-                  <Progress label="Site visits" done={done.siteVisits} target={tg?.siteVisits ?? 0} />
-                  <Progress label="Deals" done={done.deals} target={tg?.deals ?? 0} />
+                  <Bar label="Calls" done={done.calls} target={tg?.calls ?? 0} />
+                  <Bar label="Site visits" done={done.siteVisits} target={tg?.siteVisits ?? 0} />
+                  <Bar label="Deals" done={done.deals} target={tg?.deals ?? 0} />
                 </div>
                 {manager && (
                   <form action={saveTargetAction} className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
@@ -153,22 +177,65 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   );
 }
 
-function Progress({ label, done, target }: { label: string; done: number; target: number }) {
-  const pct = target ? Math.min(100, Math.round((done / target) * 100)) : 0;
-  const hit = target > 0 && done >= target;
+const RANK: Record<Level, number> = { owner: 0, head: 1, manager: 2, agent: 3, support: 4 };
+
+type TreeProps = { people: Person[]; everyone: Person[]; progress: Map<string, Progress>; bosses: Person[]; canEdit: boolean; currency: string; now: number };
+
+/** The org chart: each person, with their team indented below them. */
+function Tree(props: TreeProps) {
+  const { people } = props;
+  const owner = people.find((p) => p.level === "owner");
+  const ids = new Set(people.map((p) => p.id));
+  // No manager means they report to the owner. Whoever is left without a visible manager starts a branch.
+  const bossOf = (p: Person) => (p.managerId && ids.has(p.managerId) ? p.managerId : p.level !== "owner" ? (owner?.id ?? null) : null);
+  const tops = people.filter((p) => bossOf(p) === null).sort((a, b) => RANK[a.level] - RANK[b.level]);
+  return <ul className="space-y-2">{tops.map((p) => <Branch key={p.id} person={p} bossOf={bossOf} depth={0} {...props} />)}</ul>;
+}
+
+function Branch({ person: p, bossOf, depth, ...props }: TreeProps & { person: Person; bossOf: (p: Person) => string | null; depth: number }) {
+  const { people, progress, bosses, canEdit, currency } = props;
+  const links = people.map((x) => ({ id: x.id, managerId: bossOf(x) }));
+  const under = reportsUnder(p.id, links);
+  const reports = depth < 12 ? people.filter((x) => bossOf(x) === p.id).sort((a, b) => RANK[a.level] - RANK[b.level] || a.name.localeCompare(b.name)) : [];
+  const own = progress.get(p.id) ?? NO_PROGRESS;
+  const t = under.length ? addUp([own, ...under.map((id) => progress.get(id) ?? NO_PROGRESS)]) : own;
+  const below = new Set(reportsUnder(p.id, props.everyone));
   return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between text-xs">
-        <span className="text-slate-500">{label}</span>
-        <span className="tabular-nums">
-          <b className="font-display text-base">{done}</b>
-          <span className="text-slate-400"> / {target || "no target"}</span>
-        </span>
+    <li>
+      <div className="rounded-xl border border-line p-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link href={`/team/${p.id}`} className="flex min-w-0 flex-1 basis-56 items-center gap-3 hover:opacity-80">
+            <Initials name={p.name} />
+            <span className="min-w-0">
+              <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                {p.name} <LevelPill level={p.level} />
+              </span>
+              <span className="block text-xs text-slate-500">
+                {[p.department, under.length ? `${under.length} in team` : null, own.lastActive ? `active ${timeAgo(own.lastActive)}` : "no activity yet"].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+          </Link>
+          <dl className="grid grow grid-cols-3 gap-3 text-center sm:grow-0 sm:grid-cols-6">
+            {([["Leads", t.leads], ["Calls", t.calls], ["Visits", t.visits], ["Closed", t.won], ["Overdue", t.overdue], ["Commission", t.commission ? formatMoney(t.commission, currency).replace(/^AED\s/, "") : 0]] as const).map(([k, v]) => (
+              <div key={k} className="min-w-12">
+                <dd className={`font-display text-base font-bold tabular-nums ${k === "Overdue" && t.overdue > 0 ? "text-coral-dark" : ""}`}>{v}</dd>
+                <dt className="text-[11px] text-slate-500">{k}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+        {canEdit && p.level !== "owner" && (
+          <details>
+            <summary className="mt-1 cursor-pointer text-xs font-medium text-brand">Change</summary>
+            <PlaceForm person={p} bosses={bosses.filter((b) => b.id !== p.id && !below.has(b.id))} />
+          </details>
+        )}
       </div>
-      <div className="h-2 rounded-full bg-canvas">
-        <div className={`h-2 rounded-full ${hit ? "bg-mint" : "bg-brand"}`} style={{ width: `${target ? Math.max(3, pct) : 0}%` }} />
-      </div>
-      {hit && <p className="mt-1 text-[11px] font-medium text-brand-dark">Target reached ✓</p>}
-    </div>
+      {reports.length > 0 && (
+        <ul className="ml-3 mt-2 space-y-2 border-l-2 border-line pl-3 sm:ml-5 sm:pl-5">
+          {reports.map((r) => <Branch key={r.id} person={r} bossOf={bossOf} depth={depth + 1} {...props} />)}
+        </ul>
+      )}
+    </li>
   );
 }

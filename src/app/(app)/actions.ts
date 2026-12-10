@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { canSee, inTeam, loadPeople } from "@/server/team";
+import { GIVEN_LEVELS, leads } from "@/lib/team";
 import { db, schema } from "@/server/db";
 import { canManage, destroySession, requireUser } from "@/server/auth";
 import { getAccessibleLead } from "@/server/leads/access";
@@ -52,7 +54,7 @@ export async function createLeadAction(_: FormState, formData: FormData): Promis
 
   // Agents create leads for themselves; managers may assign or leave it to round-robin.
   const assignedToId = canManage(session.user.role)
-    ? (parsed.data.assignedToId ?? null)
+    ? (parsed.data.assignedToId && canSee(session, parsed.data.assignedToId) ? parsed.data.assignedToId : null)
     : session.user.id;
 
   const result = await ingestLead(db, session.org.id, { ...parsed.data, assignedToId }, session.user.id);
@@ -159,7 +161,7 @@ export async function reassignLeadAction(leadId: string, formData: FormData) {
     .from(schema.users)
     .where(and(eq(schema.users.id, toUserId), eq(schema.users.orgId, session.org.id)))
     .limit(1);
-  if (!agent || agent.id === lead.assignedToId) return;
+  if (!agent || !canSee(session, agent.id) || agent.id === lead.assignedToId) return;
 
   await db.transaction(async (tx) => {
     await tx
@@ -200,7 +202,8 @@ export async function addTaskAction(leadId: string, formData: FormData) {
   if (!lead) return;
   const parsed = TaskForm.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return;
-  const dueAt = new Date(parsed.data.dueAt);
+  // The form is in Dubai time, wherever the server is.
+  const dueAt = new Date(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(parsed.data.dueAt) ? `${parsed.data.dueAt}:00+04:00` : parsed.data.dueAt);
   if (Number.isNaN(dueAt.getTime())) return;
 
   await db.insert(schema.tasks).values({
@@ -220,7 +223,7 @@ export async function addTaskAction(leadId: string, formData: FormData) {
 export async function toggleTaskAction(taskId: string) {
   const session = await requireUser();
   const scope = canManage(session.user.role)
-    ? eq(schema.tasks.orgId, session.org.id)
+    ? and(eq(schema.tasks.orgId, session.org.id), inTeam(session, schema.tasks.assignedToId))
     : and(eq(schema.tasks.orgId, session.org.id), eq(schema.tasks.assignedToId, session.user.id));
   const [task] = await db
     .select()
@@ -240,7 +243,9 @@ export async function toggleTaskAction(taskId: string) {
 const TeamMemberForm = z.object({
   name: z.string().trim().min(2, "Enter a name").max(120),
   email: z.email("Enter a valid email").trim().toLowerCase(),
-  role: z.enum(["agent", "manager"]),
+  role: z.enum(GIVEN_LEVELS).default("agent"),
+  department: optionalText,
+  managerId: z.preprocess((v) => v || null, z.uuid().nullable()),
   brokerCardNo: optionalText,
   password: z.string().min(8, "Temporary password must be at least 8 characters").max(200),
 });
@@ -250,8 +255,8 @@ export async function addTeamMemberAction(_: FormState, formData: FormData): Pro
   if (!canManage(session.user.role)) return { error: "Only owners and managers can add team members." };
   const parsed = TeamMemberForm.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form" };
-  if (parsed.data.role === "manager" && session.user.role !== "owner") {
-    return { error: "Only the owner can add managers." };
+  if (leads(parsed.data.role) && session.user.role !== "owner") {
+    return { error: "Only the owner can add heads and managers." };
   }
 
   const [taken] = await db
@@ -270,21 +275,35 @@ export async function addTeamMemberAction(_: FormState, formData: FormData): Pro
   }
 
   const bcrypt = (await import("bcryptjs")).default;
-  await db.insert(schema.users).values({
-    orgId: session.org.id,
-    name: parsed.data.name,
-    email: parsed.data.email,
-    role: parsed.data.role,
-    brokerCardNo: parsed.data.brokerCardNo ?? null,
-    passwordHash: await bcrypt.hash(parsed.data.password, 12),
+  const { role: level, department, managerId } = parsed.data;
+  const { people, ready } = await loadPeople(session.org.id);
+  // Someone a head or manager adds joins their own team; the owner picks.
+  const boss = session.user.role === "owner" ? managerId : session.team ? session.user.id : null;
+  if (boss && !people.some((p) => p.id === boss && leads(p.level))) return { error: "Pick a head or manager for them to report to." };
+  const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+  await db.transaction(async (tx) => {
+    const [u] = await tx
+      .insert(schema.users)
+      .values({
+        orgId: session.org.id,
+        name: parsed.data.name,
+        email: parsed.data.email,
+        role: leads(level) ? "manager" : "agent",
+        receivesLeads: level !== "support",
+        brokerCardNo: parsed.data.brokerCardNo ?? null,
+        passwordHash,
+      })
+      .returning({ id: schema.users.id });
+    if (ready) await tx.insert(schema.teamMembers).values({ userId: u.id, orgId: session.org.id, level, department: department ?? null, managerId: boss });
   });
+  revalidatePath("/team");
   revalidatePath("/settings");
   return { ok: `${parsed.data.name} added. Share their email and temporary password with them.` };
 }
 
 export async function toggleRoutingAction(userId: string) {
   const session = await requireUser();
-  if (!canManage(session.user.role)) return;
+  if (!canManage(session.user.role) || !canSee(session, userId)) return;
   const [member] = await db
     .select({ id: schema.users.id, receivesLeads: schema.users.receivesLeads })
     .from(schema.users)

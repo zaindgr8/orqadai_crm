@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, eq } from "drizzle-orm";
+import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { loadAiConfig } from "@/server/ai/agent";
@@ -18,7 +19,7 @@ export default async function ImportLeadsPage() {
       ? db
           .select({ id: schema.users.id, name: schema.users.name })
           .from(schema.users)
-          .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true)))
+          .where(and(eq(schema.users.orgId, session.org.id), eq(schema.users.isActive, true), inTeam(session, schema.users.id)))
           .orderBy(schema.users.name)
       : Promise.resolve([]),
   ]);

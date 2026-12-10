@@ -6,6 +6,7 @@ import { formatMoney, nowMs, PRIORITY_STYLES, SOURCE_LABELS, STATUS_LABELS, time
 import { Initials, ScoreBadge, StatusBadge } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { AgentFilter } from "./agent-filter";
+import { AiInsight } from "@/components/ai-insight";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -83,6 +84,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         <NextMove d={d} now={now} />
         {agentName && <p className="relative mt-4 text-xs text-white/60">Showing {agentName}&apos;s numbers · {rangeLabel}</p>}
       </section>
+
+      <AiInsight
+        title={manager ? "AI morning brief" : "AI plan for today"}
+        hint={manager ? "What needs attention across your team, and who needs help." : "Who to call first, and what else to clear today."}
+        button={manager ? "Brief me" : "Plan my day"}
+        input={{ kind: "day" }}
+      />
 
       {/* Getting started */}
       {manager && setupDone < setupSteps.length && (
@@ -583,7 +591,7 @@ function Leaderboard({ rows, currency }: { rows: DashboardData["team"]; currency
           {active.map((r, i) => (
             <tr key={r.id} className="hover:bg-canvas">
               <td className="px-2 py-2.5">
-                <Link href={{ query: { agent: r.id } }} className="flex items-center gap-2.5 hover:underline">
+                <Link href={`/team/${r.id}`} className="flex items-center gap-2.5 hover:underline">
                   <span className={`w-4 text-center text-xs font-semibold ${i === 0 && (r.won > 0 || r.revenue > 0) ? "text-brand" : "text-slate-400"}`}>{i + 1}</span>
                   <Initials name={r.name} size="sm" />
                   <span className="truncate font-medium">{r.name}</span>

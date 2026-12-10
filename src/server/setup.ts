@@ -50,7 +50,7 @@ export async function loadSetup(
       key: "company",
       title: "Your company",
       steps: [
-        { key: "team", title: "Invite your team", body: "Add agents and managers. Each gets their own sign-in, and leads are shared out fairly.", href: "/settings#team", done: people.n > 1, cta: "Invite" },
+        { key: "team", title: "Invite your team", body: "Add heads, managers and agents and say who reports to whom. Each gets their own sign-in, and leads are shared out fairly.", href: "/team", done: people.n > 1, cta: "Invite" },
         { key: "ai", title: "Connect an AI provider", body: "Paste one key (OpenAI, Anthropic or Gemini). It powers lead scoring, the assistant and AI-written emails.", href: "/settings#ai-assistant", done: ai.length > 0, optional: true, cta: "Connect" },
       ],
     },

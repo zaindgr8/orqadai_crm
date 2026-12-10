@@ -1,16 +1,15 @@
 import "server-only";
-import { and, eq, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { db, schema } from "../db";
 import { canManage } from "../auth";
+import type { Session } from "../team";
 
-type Session = { user: schema.User; org: schema.Organization };
-
-/** Row filter: managers see every lead in the org, agents only their own. */
+/** Row filter: owners see every lead, heads and managers their team's and any with no agent yet, agents only their own. */
 export function leadScope(session: Session): SQL {
   const inOrg = eq(schema.leads.orgId, session.org.id);
-  return canManage(session.user.role)
-    ? inOrg
-    : and(inOrg, eq(schema.leads.assignedToId, session.user.id))!;
+  if (!session.team) return inOrg;
+  const theirs = inArray(schema.leads.assignedToId, session.team);
+  return and(inOrg, canManage(session.user.role) ? or(theirs, isNull(schema.leads.assignedToId)) : theirs)!;
 }
 
 /** Load a lead the current user may access, or null. */

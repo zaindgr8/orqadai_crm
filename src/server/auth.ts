@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { jwtVerify, SignJWT } from "jose";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "./db";
+import { teamOf } from "./team";
 
 const COOKIE = "pm_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
@@ -54,7 +55,7 @@ export const getCurrentUser = cache(async () => {
         ),
       )
       .limit(1);
-    return row ?? null;
+    return row ? { ...row, team: await teamOf(row.user) } : null;
   } catch {
     return null;
   }

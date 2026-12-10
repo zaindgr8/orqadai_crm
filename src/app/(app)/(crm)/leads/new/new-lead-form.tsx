@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { createLeadAction } from "@/app/(app)/actions";
+import { AiPaste } from "@/components/ai-paste";
 import { PURPOSE_LABELS, SOURCE_GROUPS, SOURCE_LABELS } from "@/lib/labels";
 
 const PURPOSES = Object.keys(PURPOSE_LABELS) as (keyof typeof PURPOSE_LABELS)[];
@@ -11,7 +12,9 @@ export function NewLeadForm({ agents, currency }: { agents: { id: string; name: 
   const [state, action, pending] = useActionState(createLeadAction, undefined);
 
   return (
-    <form action={action} className="card max-w-3xl space-y-6 p-6">
+    <form id="lead-form" action={action} className="card max-w-3xl space-y-6 p-6">
+      <AiPaste kind="lead" title="Paste an enquiry and let AI fill this in" placeholder="Paste a WhatsApp chat, an email or a portal enquiry, or say it out loud." forms={{ "": "lead-form" }} open />
+
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-sm font-semibold">Contact</legend>
         <div className="sm:col-span-2">

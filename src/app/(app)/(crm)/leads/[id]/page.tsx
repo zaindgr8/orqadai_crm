@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq } from "drizzle-orm";
+import { canSee } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { getAccessibleLead } from "@/server/leads/access";
@@ -24,6 +25,8 @@ import {
   type CallOutcome,
 } from "@/lib/labels";
 import { Initials, ScoreBadge, StatusBadge } from "@/components/ui";
+import { AiInsight } from "@/components/ai-insight";
+import { AiPaste } from "@/components/ai-paste";
 import { StatusForm } from "./status-form";
 import { WhatsAppForm } from "./whatsapp-form";
 import { getMetaConnection } from "@/server/meta/connections";
@@ -92,7 +95,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
   const nameOf = (uid: unknown) => members.find((m) => m.id === uid)?.name ?? "someone";
   const agent = members.find((m) => m.id === lead.assignedToId);
   const manager = canManage(session.user.role);
-  const defaultDue = toLocalInput(new Date(nowMs() + 24 * 3600 * 1000));
+  const defaultDue = dubaiInput(new Date(nowMs() + 24 * 3600 * 1000));
 
   function describe(a: schema.Activity) {
     const m = (a.meta ?? {}) as Record<string, string | boolean | null>;
@@ -177,9 +180,19 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          <AiInsight title="AI brief" hint="Where this lead stands, what to offer and what to do next." button="Brief me" input={{ kind: "lead", id: lead.id }} />
+
           <section className="card p-5">
             <h2 className="mb-3 font-semibold">Log activity</h2>
-            <form action={addActivityAction.bind(null, lead.id)} className="space-y-3">
+            <div className="mb-4">
+              <AiPaste
+                kind="log"
+                title="Tell AI what happened"
+                placeholder="e.g. Spoke for 6 minutes, likes Marina but wants a balcony, call back Sunday at 5"
+                forms={{ "": "log-form", task_: "task-form" }}
+              />
+            </div>
+            <form id="log-form" action={addActivityAction.bind(null, lead.id)} className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 {(["call", "whatsapp", "email", "viewing", "note"] as const).map((t, i) => (
                   <label key={t} className="cursor-pointer">
@@ -272,7 +285,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
                   <label className="label" htmlFor="assignedToId">Agent</label>
                   <select key={lead.assignedToId ?? "none"} id="assignedToId" name="assignedToId" defaultValue={lead.assignedToId ?? ""} className="input">
                     {!lead.assignedToId && <option value="" disabled>Unassigned</option>}
-                    {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    {members.filter((m) => canSee(session, m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                   </select>
                 </div>
                 <button className="btn-secondary">Assign</button>
@@ -342,7 +355,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
               ))}
               {leadTasks.length === 0 && <li className="text-sm text-slate-500">No follow-ups yet.</li>}
             </ul>
-            <form action={addTaskAction.bind(null, lead.id)} className="mt-4 space-y-2 border-t border-line pt-4">
+            <form id="task-form" action={addTaskAction.bind(null, lead.id)} className="mt-4 space-y-2 border-t border-line pt-4">
               <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
                 <select name="type" defaultValue="callback" className="input" aria-label="Type">
                   {schema.taskTypeEnum.enumValues.map((t) => <option key={t} value={t}>{TASK_TYPE_LABELS[t]}</option>)}
@@ -380,7 +393,7 @@ function responseTime(created: Date, first: Date) {
   return mins < 60 ? `${mins} min` : `${Math.round(mins / 60)} h`;
 }
 
-function toLocalInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** For a date and time field, which is always in Dubai time. */
+function dubaiInput(d: Date) {
+  return new Date(d.getTime() + 4 * 3_600_000).toISOString().slice(0, 16);
 }
