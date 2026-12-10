@@ -16,7 +16,7 @@ export const SITE = {
   tagline: "Where Business Meets Intelligence.",
   title: "Orqad AI CRM · AI Real Estate CRM for Dubai and the UAE",
   description:
-    "Orqad AI CRM is the AI-powered real estate CRM for Dubai and the UAE: Bayut, Property Finder, Dubizzle, Meta and WhatsApp leads in one pipeline, a WhatsApp and Instagram AI inbox, email campaigns and SEO tools. You approve, and you close.",
+    "The AI real estate CRM for Dubai and the UAE. Engage answers customers on WhatsApp, Instagram and the phone; the CRM turns every lead into a deal.",
   keywords: [
     "real estate CRM Dubai",
     "real estate CRM UAE",

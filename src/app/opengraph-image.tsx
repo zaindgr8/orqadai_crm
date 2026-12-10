@@ -26,7 +26,7 @@ export default function OpenGraphImage() {
           <div style={{ display: "flex", fontSize: 28, fontWeight: 700, color: BRAND.coralDeep, textTransform: "uppercase", letterSpacing: 4 }}>AI real estate CRM · Dubai &amp; UAE</div>
           <div style={{ display: "flex", fontSize: 84, fontWeight: 800, color: BRAND.ink, lineHeight: 1.02, letterSpacing: -3, marginTop: 16 }}>Where Business Meets Intelligence.</div>
         </div>
-        <div style={{ display: "flex", fontSize: 30, color: "#5b5a6e" }}>Bayut · Property Finder · Dubizzle · Meta · WhatsApp leads in one pipeline</div>
+        <div style={{ display: "flex", fontSize: 30, color: "#5b5a6e" }}>CRM for your leads and deals. Engage for WhatsApp, Instagram and calls.</div>
       </div>
     ),
     size,

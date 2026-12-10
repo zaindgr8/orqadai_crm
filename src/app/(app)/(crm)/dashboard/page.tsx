@@ -328,7 +328,7 @@ function KpiCard({ k }: { k: Kpi }) {
         )}
       </div>
       <p className="mt-3 text-xs font-medium text-slate-500">{k.label}</p>
-      <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{k.value}</p>
+      <p className="mt-0.5 whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight sm:text-2xl xl:text-xl 2xl:text-2xl">{k.value}</p>
       {k.sub && <p className="mt-0.5 truncate text-[11px] text-slate-400">{k.sub}</p>}
     </>
   );
