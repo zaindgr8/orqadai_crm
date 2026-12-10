@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { aiWriteAction, type AiWriteInput } from "@/app/(app)/ai-write-action";
+import { useEffect, useRef, useState } from "react";
+import type { AiWriteInput } from "@/app/(app)/ai-write-action";
+import { askAiTask } from "@/lib/ai-request";
 
 type Props = {
   kind: AiWriteInput["kind"];
@@ -29,7 +30,7 @@ function type(el: Box, text: string) {
 /** "Generate with AI" for one field. It reads the rest of the form, and improves any text already there. */
 export function AiFill({ kind, target, value, onText, fields, leadId, reellyId, className = "" }: Props) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [busy, start] = useTransition();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [before, setBefore] = useState<string | null>(null);
 
@@ -44,7 +45,7 @@ export function AiFill({ kind, target, value, onText, fields, leadId, reellyId, 
     else if (el) type(el, text);
   };
 
-  function run() {
+  async function run() {
     const form = target ? ref.current?.closest("form") : null;
     const seen: Record<string, string> = {};
     if (form) {
@@ -59,12 +60,12 @@ export function AiFill({ kind, target, value, onText, fields, leadId, reellyId, 
     for (const [k, v] of Object.entries(fields ?? {})) if (v?.trim()) seen[k] = v.slice(0, 2000);
     const current = value ?? box()?.value ?? "";
     setError(null);
-    start(async () => {
-      const r = await aiWriteAction({ kind, fields: seen, current: current || undefined, leadId, reellyId }).catch(() => ({ error: "That took too long. Try again.", text: undefined }));
-      if (!r.text) return setError(r.error ?? "Couldn't write that. Try again.");
-      setBefore(current);
-      put(r.text);
-    });
+    setBusy(true);
+    const r = await askAiTask("write", { kind, fields: seen, current: current || undefined, leadId, reellyId });
+    setBusy(false);
+    if (!r.text) return setError(r.error ?? "Couldn't write that. Try again.");
+    setBefore(current);
+    put(r.text);
   }
 
   return (

@@ -62,6 +62,12 @@ describe("custom AI providers", () => {
     expect(pickDefaultModel(groq, ["allam-2-7b", "llama-3.3-70b-versatile", "openai/gpt-oss-120b"])).toBe("openai/gpt-oss-120b");
   });
 
+  it("tells DeepSeek not to think at length over a headline", async () => {
+    const f = reply({ choices: [{ message: { content: "Hello" } }] });
+    await writeText({ provider: "custom", providerName: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", key: "d", model: "deepseek-v4-pro" }, "s", "p");
+    expect(JSON.parse(f.mock.calls[0][1].body as string).thinking).toEqual({ type: "disabled" });
+  });
+
   it("waits out a short Groq limit", async () => {
     let n = 0;
     vi.stubGlobal("fetch", vi.fn(async () => (n++ ? ok() : new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }))));

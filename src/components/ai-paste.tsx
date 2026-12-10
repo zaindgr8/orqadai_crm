@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { aiPasteAction } from "@/app/(app)/ai-insight-action";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { askAiTask } from "@/lib/ai-request";
 import type { PasteKind } from "@/lib/ai-paste";
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -50,7 +50,7 @@ export function AiPaste({ kind, title, placeholder, forms, names = {}, open = fa
   open?: boolean;
 }) {
   const [text, setText] = useState("");
-  const [busy, start] = useTransition();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(0);
   const [listening, setListening] = useState(false);
@@ -75,23 +75,23 @@ export function AiPaste({ kind, title, placeholder, forms, names = {}, open = fa
     setListening(true);
   }
 
-  function run() {
+  async function run() {
     mic.current?.stop();
     setError("");
     setDone(0);
-    start(async () => {
-      const r = await aiPasteAction(kind, text).catch(() => ({ error: "That took too long. Try again.", fields: undefined }));
-      if (!r.fields) return setError(r.error ?? "Couldn't read that. Try again.");
-      let n = 0;
-      for (const [key, value] of Object.entries(r.fields)) {
-        const prefix = Object.keys(forms).filter((p) => key.startsWith(p)).sort((a, b) => b.length - a.length)[0] ?? "";
-        const form = document.getElementById(forms[prefix]);
-        const name = key.slice(prefix.length);
-        if (form instanceof HTMLFormElement && set(form.elements.namedItem(names[name] ?? name), value)) n++;
-      }
-      if (n) setDone(n);
-      else setError("The AI couldn't find anything for this form in that text.");
-    });
+    setBusy(true);
+    const r = await askAiTask("paste", kind, text);
+    setBusy(false);
+    if (!r.fields) return setError(r.error ?? "Couldn't read that. Try again.");
+    let n = 0;
+    for (const [key, value] of Object.entries(r.fields)) {
+      const prefix = Object.keys(forms).filter((p) => key.startsWith(p)).sort((a, b) => b.length - a.length)[0] ?? "";
+      const form = document.getElementById(forms[prefix]);
+      const name = key.slice(prefix.length);
+      if (form instanceof HTMLFormElement && set(form.elements.namedItem(names[name] ?? name), value)) n++;
+    }
+    if (n) setDone(n);
+    else setError("The AI couldn't find anything for this form in that text.");
   }
 
   return (

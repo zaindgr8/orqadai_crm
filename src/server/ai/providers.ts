@@ -156,7 +156,18 @@ export type AiWithBackup = ReadyAi & { backup?: ReadyAi | null };
 
 const NVIDIA_HOST = "https://integrate.api.nvidia.com";
 const GROQ_HOST = "https://api.groq.com";
-const onHost = (t: AiTarget, host: string) => t.provider === "custom" && !!t.baseUrl?.startsWith(`${host}/`);
+const DEEPSEEK_HOST = "https://api.deepseek.com";
+const onHost = (t: AiTarget, host: string) => t.provider === "custom" && !!(t.baseUrl === host || !!t.baseUrl?.startsWith(`${host}/`));
+
+/**
+ * Some models think at length before every answer unless told not to. Writing needs none of it;
+ * choosing tools needs a little.
+ */
+function thinking(t: AiTarget, model: string, tools: boolean): Record<string, unknown> {
+  if (onHost(t, DEEPSEEK_HOST)) return tools ? { reasoning_effort: "low" } : { thinking: { type: "disabled" } };
+  if (onHost(t, GROQ_HOST) && model.includes("gpt-oss")) return { reasoning_effort: "low" };
+  return {};
+}
 
 /** Quick, capable models in NVIDIA's free catalogue, for when the chosen model's queue is full. */
 const STAND_INS = [/mistral-(large|medium|small)/, /glm-.*flash/, /minimax-.*flash/, /nemotron-.*lightning/];
@@ -289,6 +300,7 @@ async function openAiStep(t: AiTarget, key: string, model: string, system: strin
   const j = (await call(t, key, "/chat/completions", {
     model,
     messages,
+    ...thinking(t, model, tools.length > 0),
     ...(tools.length ? { tools: tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.schema } })), tool_choice: "auto" } : {}),
   }, timeoutMs)) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments?: string } }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   const msg = j.choices?.[0]?.message;

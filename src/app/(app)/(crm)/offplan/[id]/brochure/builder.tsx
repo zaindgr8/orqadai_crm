@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { DESIGNS, type BrochureDesign } from "@/lib/brochure-design";
 import { AiFill } from "@/components/ai-fill";
+import { askAiTask } from "@/lib/ai-request";
 import { ImageUpload } from "@/app/(app)/settings/brand-form";
-import { brochureTokenAction, shareBrochureAction, writeBrochureAction } from "../../brochure-actions";
+import { brochureTokenAction, shareBrochureAction } from "../../brochure-actions";
 
 type Section = { key: "k" | "h" | "a" | "g" | "m" | "u" | "p" | "l" | "n" | "d" | "y"; label: string };
 type Lead = { id: string; name: string; phone: string };
@@ -46,7 +47,7 @@ export function BrochureBuilder({
   const [audience, setAudience] = useState<keyof typeof WRITE_FOR>("any");
   const [brief, setBrief] = useState("");
   const [ai, setAi] = useState<{ ok?: string; error?: string } | null>(null);
-  const [writing, startWriting] = useTransition();
+  const [writing, setWriting] = useState(false);
   const [phone, setPhone] = useState(false);
   const [leadId, setLeadId] = useState("");
   const [token, setToken] = useState<string | null>(null);
@@ -139,20 +140,20 @@ export function BrochureBuilder({
   }
 
   /** Fill in the words. Everything stays editable. */
-  function write() {
+  async function write() {
     setAi(null);
-    startWriting(async () => {
-      const res = await writeBrochureAction(project.id, { audience, client: forClient || lead?.name, leadId: leadId || undefined, brief }).catch(() => ({ error: "That took too long. Try again.", draft: undefined, by: undefined, notice: undefined }));
-      const d = res.draft;
-      if (!d) return setAi({ error: res.error ?? "Couldn't write it. Try again." });
-      setHeadline(d.headline);
-      setNote(d.note);
-      setCopy({ tagline: d.tagline, highlights: d.highlights, about: d.about, location: d.location });
-      // The company's chosen look wins; otherwise the AI picks one that suits the project.
-      if (!brand.ready || design === "classic") setDesign(d.design);
-      if (lead && !forClient) setForClient(lead.name);
-      setAi({ ok: res.notice ?? `Written by ${res.by}. Read it through and change anything you like.` });
-    });
+    setWriting(true);
+    const res = await askAiTask("brochure", project.id, { audience, client: forClient || lead?.name, leadId: leadId || undefined, brief });
+    setWriting(false);
+    const d = res.draft;
+    if (!d) return setAi({ error: res.error ?? "Couldn't write it. Try again." });
+    setHeadline(d.headline);
+    setNote(d.note);
+    setCopy({ tagline: d.tagline, highlights: d.highlights, about: d.about, location: d.location });
+    // The company's chosen look wins; otherwise the AI picks one that suits the project.
+    if (!brand.ready || design === "classic") setDesign(d.design);
+    if (lead && !forClient) setForClient(lead.name);
+    setAi({ ok: res.notice ?? `Written by ${res.by}. Read it through and change anything you like.` });
   }
 
   /** What the single-field AI buttons know besides the project itself. */

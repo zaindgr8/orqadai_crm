@@ -1,22 +1,24 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { aiInsightAction } from "@/app/(app)/ai-insight-action";
+import { useState } from "react";
+import type { aiInsightAction } from "@/app/(app)/ai-insight-action";
+import { askAiTask } from "@/lib/ai-request";
 
 type Props = { title: string; hint: string; button: string; input: Parameters<typeof aiInsightAction>[0]; className?: string };
 
 /** A card that reads the page with AI when asked. Nothing runs until the button is pressed. */
 export function AiInsight({ title, hint, button, input, className = "" }: Props) {
-  const [busy, start] = useTransition();
+  const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
-  const run = () =>
-    start(async () => {
-      setError("");
-      const r = await aiInsightAction(input).catch(() => ({ error: "That took too long. Try again.", text: undefined }));
-      if (r.text) setText(r.text);
-      else setError(r.error ?? "Couldn't do that just now. Try again.");
-    });
+  const run = async () => {
+    setError("");
+    setBusy(true);
+    const r = await askAiTask("insight", input);
+    setBusy(false);
+    if (r.text) setText(r.text);
+    else setError(r.error ?? "Couldn't do that just now. Try again.");
+  };
   const lines = text.split("\n");
 
   return (
