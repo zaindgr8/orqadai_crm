@@ -25,6 +25,36 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const initRef = useRef(false);
+  // The account the person picked in the pop-up, posted back by Facebook.
+  // Without it the server has to guess, and can connect the wrong number
+  // when a login manages several businesses or WhatsApp accounts.
+  const sessionRef = useRef<{ wabaId?: string; phoneNumberId?: string }>({});
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      let host = "";
+      try {
+        host = new URL(e.origin).hostname;
+      } catch {
+        return;
+      }
+      if (!/(^|\.)facebook\.com$/.test(host)) return;
+      try {
+        const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+        if (d?.type !== "WA_EMBEDDED_SIGNUP") return;
+        if (d.data?.waba_id) {
+          sessionRef.current = {
+            wabaId: String(d.data.waba_id),
+            phoneNumberId: d.data.phone_number_id ? String(d.data.phone_number_id) : undefined,
+          };
+        }
+      } catch {
+        /* other Facebook messages */
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
 
   useEffect(() => {
     if (initRef.current) return;
@@ -50,6 +80,7 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
     if (!window.FB) return;
     setBusy(true);
     setError(null);
+    sessionRef.current = {};
     window.FB.login(
       async (res) => {
         const code = res.authResponse?.code;
@@ -62,7 +93,7 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
           const r = await fetch("/api/meta/whatsapp/exchange", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ code }),
+            body: JSON.stringify({ code, ...sessionRef.current }),
           });
           const data = (await r.json().catch(() => null)) as { ok?: boolean; name?: string; phoneNumber?: string | null; error?: string } | null;
           if (!r.ok || !data?.ok) {
@@ -77,7 +108,7 @@ export function WhatsAppConnect({ appId, configId }: { appId: string; configId: 
           setBusy(false);
         }
       },
-      { config_id: configId, response_type: "code", override_default_response_type: true, extras: { sessionInfoVersion: "2" } },
+      { config_id: configId, response_type: "code", override_default_response_type: true, extras: { sessionInfoVersion: "3" } },
     );
   }
 

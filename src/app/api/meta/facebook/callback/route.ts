@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   const verified = await verifyOAuthState(state);
   if (!verified) return fail("Facebook login expired. Try again.");
   const { appId, appSecret } = metaEnv();
-  if (!appId || !appSecret) return fail("META_APP_ID or META_APP_SECRET is not set.");
+  if (!appId || !appSecret) return fail("Facebook signup is not switched on for Orqad AI CRM yet. Contact DevMate at management@devmatesolutions.com.");
   try {
     const redirectUri = `${origin}/api/meta/facebook/callback`;
     const short = await exchangeCode(code, appId, appSecret, redirectUri);

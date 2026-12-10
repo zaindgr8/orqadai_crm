@@ -186,7 +186,7 @@ export default async function ConnectPage({ params, searchParams }: PageProps<"/
                   appId && whatsappConfigId ? (
                     <WhatsAppConnect appId={appId} configId={whatsappConfigId} />
                   ) : (
-                    <p className="mt-4 text-sm text-slate-500">Meta is not configured yet — ask Devmate to set the Meta App ID and WhatsApp config in the server settings.</p>
+                    <p className="mt-4 text-sm text-slate-500">WhatsApp signup is not switched on for Orqad AI CRM yet — contact DevMate at management@devmatesolutions.com and we will enable it for your workspace.</p>
                   )
                 ) : (
                   <p className="mt-4 text-sm text-slate-500">Ask an owner or manager to connect WhatsApp.</p>

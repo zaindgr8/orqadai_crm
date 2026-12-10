@@ -310,6 +310,8 @@ export default async function LandingPage() {
             <a href="#crm" className="hover:text-ink">CRM</a>
             <a href="#engage" className="hover:text-ink">Engage</a>
             <Link href="/privacy" className="hover:text-ink">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-ink">Terms of Service</Link>
+            <Link href="/data-deletion" className="hover:text-ink">Data Deletion</Link>
             <Link href="/login" className="hover:text-ink">Sign in</Link>
             <Link href="/signup" className="hover:text-ink">Create workspace</Link>
           </div>

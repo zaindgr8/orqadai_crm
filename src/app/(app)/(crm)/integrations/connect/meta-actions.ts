@@ -6,7 +6,7 @@ import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { encryptSecret } from "@/server/ai/crypto";
 import { decryptMetaToken, getMetaConnection, logMetaEvent } from "@/server/meta/connections";
-import { getUserPages, MetaError, subscribePage } from "@/server/meta/graph";
+import { getUserPages, MetaError, subscribePage, unsubscribePage, unsubscribeWaba } from "@/server/meta/graph";
 
 export type MetaActionState = { error?: string; ok?: string } | undefined;
 
@@ -69,10 +69,27 @@ export async function pickFacebookPageAction(_: MetaActionState, formData: FormD
   return { ok: `${page.name} is connected. New lead form submissions will arrive in Orqad AI CRM.` };
 }
 
-/** Remove a Meta connection (Page or WhatsApp). The org can connect again any time. */
+/**
+ * Remove a Meta connection (Page or WhatsApp). The org can connect again any time.
+ * Unsubscribe at Meta first (best effort) so lead/message webhooks stop arriving;
+ * a failed unsubscribe never blocks the local disconnect.
+ */
 export async function disconnectMetaAction(kind: "facebook_page" | "whatsapp") {
   const s = await requireUser();
   if (!canManage(s.user.role)) return;
+  const rows = await db
+    .select()
+    .from(schema.metaConnections)
+    .where(and(eq(schema.metaConnections.orgId, s.org.id), eq(schema.metaConnections.kind, kind), eq(schema.metaConnections.status, "connected")));
+  for (const row of rows) {
+    try {
+      const token = decryptMetaToken(row);
+      if (kind === "facebook_page") await unsubscribePage(row.externalId, token);
+      else if (row.wabaId) await unsubscribeWaba(row.wabaId, token);
+    } catch (e) {
+      console.error("Meta unsubscribe on disconnect failed", e instanceof MetaError ? e.message : e);
+    }
+  }
   await db.delete(schema.metaConnections).where(and(eq(schema.metaConnections.orgId, s.org.id), eq(schema.metaConnections.kind, kind)));
   revalidatePath("/integrations/connect/meta", "page");
   revalidatePath("/integrations/connect/whatsapp", "page");
