@@ -10,7 +10,7 @@ import postgres from "postgres";
 import * as schema from "./schema.ts";
 import { ingestLead, type LeadInput } from "../leads/core.ts";
 
-const SEED_PASSWORD = "propmate-demo";
+const SEED_PASSWORD = "OrqadDemo2026!";
 
 const client = postgres(process.env.DATABASE_URL!, { max: 1 });
 const db = drizzle(client, { schema });
@@ -38,10 +38,10 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
   const people = [
-    { name: "Sara Al Mansoori", email: "owner@propmate.test", role: "owner" as const, receivesLeads: false },
-    { name: "Omar Haddad", email: "manager@propmate.test", role: "manager" as const, receivesLeads: true },
-    { name: "Priya Nair", email: "priya@propmate.test", role: "agent" as const, receivesLeads: true },
-    { name: "Daniel Novak", email: "daniel@propmate.test", role: "agent" as const, receivesLeads: true },
+    { name: "Sara Al Mansoori", email: "owner@orqad.test", role: "owner" as const, receivesLeads: false },
+    { name: "Omar Haddad", email: "manager@orqad.test", role: "manager" as const, receivesLeads: true },
+    { name: "Priya Nair", email: "priya@orqad.test", role: "agent" as const, receivesLeads: true },
+    { name: "Daniel Novak", email: "daniel@orqad.test", role: "agent" as const, receivesLeads: true },
   ];
   const users = await db
     .insert(schema.users)
@@ -147,7 +147,7 @@ async function main() {
   );
 
   console.log(`Seeded org "${org.name}" with ${users.length} users and ${leads.length} enquiries.`);
-  console.log(`Login: owner@propmate.test / ${SEED_PASSWORD}`);
+  console.log(`Login: owner@orqad.test / ${SEED_PASSWORD}`);
   console.log(`Lead API key: ${org.apiKey}`);
 }
 

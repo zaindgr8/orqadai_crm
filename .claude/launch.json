@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "propmate-web",
+      "name": "orqad-ai-web",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
@@ -11,7 +11,7 @@
       "port": 3000
     },
     {
-      "name": "propmate-demo",
+      "name": "orqad-ai-demo",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
         "next",

@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse("﻿" + lines.join("\n"), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="propmate-leads-${f.fromKey}-to-${f.toKey}.csv"`,
+      "content-disposition": `attachment; filename="orqad-ai-leads-${f.fromKey}-to-${f.toKey}.csv"`,
       "cache-control": "no-store",
     },
   });

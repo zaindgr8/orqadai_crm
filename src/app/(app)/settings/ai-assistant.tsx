@@ -28,9 +28,9 @@ export function AiAssistant({ endpoint, tokens }: { endpoint: string; tokens: To
   const token = state?.token ?? "pm_pat_YOUR_TOKEN";
 
   const snippets = {
-    claude: JSON.stringify({ mcpServers: { propmate: { command: "npx", args: ["-y", "mcp-remote", endpoint, "--header", `Authorization: Bearer ${token}`] } } }, null, 2),
-    code: `claude mcp add --transport http propmate ${endpoint} --header "Authorization: Bearer ${token}"`,
-    cursor: JSON.stringify({ mcpServers: { propmate: { url: endpoint, headers: { Authorization: `Bearer ${token}` } } } }, null, 2),
+    claude: JSON.stringify({ mcpServers: { "orqad-ai": { command: "npx", args: ["-y", "mcp-remote", endpoint, "--header", `Authorization: Bearer ${token}`] } } }, null, 2),
+    code: `claude mcp add --transport http orqad-ai ${endpoint} --header "Authorization: Bearer ${token}"`,
+    cursor: JSON.stringify({ mcpServers: { "orqad-ai": { url: endpoint, headers: { Authorization: `Bearer ${token}` } } } }, null, 2),
     muse: `Build a custom integration to Orqad AI CRM, my real estate CRM. Its MCP server is at ${endpoint} (Streamable HTTP). It needs my token as an "Authorization: Bearer" header. Ask me for the token in your secure credential prompt; I won't paste it in chat. I want you to be able to find my leads, check my tasks and reports, log calls, book site visits and update lead statuses in any future conversation. Connect to it, test the read-only tools first, show me the results, and save the integration as a reusable skill.`,
   };
   const where = {
@@ -102,7 +102,7 @@ export function AiAssistant({ endpoint, tokens }: { endpoint: string; tokens: To
         <p className="mb-2 text-xs text-slate-500">{where[tab]}</p>
         {tab === "muse" && /\/\/(localhost|127\.0\.0\.1)/.test(endpoint) && (
           <p className="mb-2 rounded-lg bg-coral-soft px-3 py-2 text-xs text-coral-dark">
-            Meta Muse runs in Meta&apos;s cloud and can&apos;t reach this computer. Use this tab on your live Orqad AI CRM site (propmate.devmatesolutions.com) instead.
+            Meta Muse runs in Meta&apos;s cloud and can&apos;t reach this computer. Use this tab on your live Orqad AI CRM site (orqadcrm.devmatesolutions.com) instead.
           </p>
         )}
         <div className="relative">
