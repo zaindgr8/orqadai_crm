@@ -182,9 +182,20 @@ export async function getWabaPhoneNumbers(wabaId: string, token: string): Promis
   return data.data ?? [];
 }
 
-/** Subscribe a WhatsApp Business Account to message webhooks for this app. */
+/**
+ * Subscribe a WhatsApp Business Account to message webhooks for this app.
+ * The override callback is set explicitly: a WABA previously connected to
+ * another app (e.g. a BSP) can carry that app's webhook override, and a
+ * plain subscribe does not clear it, so inbound messages never arrive.
+ */
 export async function subscribeWaba(wabaId: string, token: string): Promise<void> {
-  await graphPost(`/${wabaId}/subscribed_apps`, token, {});
+  const { verifyToken } = metaEnv();
+  const body: Record<string, unknown> = {};
+  if (verifyToken) {
+    body.override_callback_uri = "https://orqadcrm.devmatesolutions.com/api/webhooks/meta";
+    body.verify_token = verifyToken;
+  }
+  await graphPost(`/${wabaId}/subscribed_apps`, token, body);
 }
 
 /** Stop message webhooks for a WhatsApp Business Account when the agency disconnects it. */
