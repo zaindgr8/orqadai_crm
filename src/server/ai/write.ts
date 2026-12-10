@@ -93,7 +93,7 @@ export async function askAi(s: Session, prompt: string, system = SYSTEM): Promis
   const own = await loadAiConfig(s.org.id, s.user.id).catch(() => null);
   if (own) {
     try {
-      const r = await writeText(own, own.key, own.model, system, prompt);
+      const r = await writeText(own, system, prompt);
       if (r.text.trim()) return { text: r.text };
       problem = `${targetLabel(own)} didn't return any text. Try again.`;
     } catch (e) {

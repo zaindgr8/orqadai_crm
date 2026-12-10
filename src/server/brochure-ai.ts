@@ -114,9 +114,9 @@ export async function writeBrochure(
   const own = await loadAiConfig(who.orgId, who.userId).catch(() => null);
   if (own) {
     try {
-      const r = await writeText(own, own.key, own.model, SYSTEM, prompt);
+      const r = await writeText(own, SYSTEM, prompt);
       draft = parse(r.text);
-      by = targetLabel(own);
+      by = r.by;
     } catch (e) {
       problem = e instanceof ProviderError ? e.message : `${targetLabel(own)} didn't return usable text.`;
     }

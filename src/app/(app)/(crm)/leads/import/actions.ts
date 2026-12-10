@@ -7,7 +7,7 @@ import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
 import { loadAiConfig } from "@/server/ai/agent";
-import { ProviderError, runStep } from "@/server/ai/providers";
+import { ProviderError, runReliably } from "@/server/ai/providers";
 import { ingestLead } from "@/server/leads/core";
 import { FIELD_KEYS, type Field } from "@/lib/lead-import";
 import { normalizePhone } from "@/lib/phone";
@@ -19,7 +19,7 @@ async function askAi(orgId: string, userId: string, system: string, prompt: stri
   const cfg = await loadAiConfig(orgId, userId);
   if (!cfg) return { unavailable: true as const };
   try {
-    const step = await runStep(cfg, cfg.key, cfg.model, system, [{ role: "user", text: prompt }], [tool]);
+    const { step } = await runReliably(cfg, system, [{ role: "user", text: prompt }], [tool]);
     const call = step.toolCalls.find((c) => c.name === tool.name);
     if (call) return { args: call.args };
     const json = step.text.match(/\{[\s\S]*\}/)?.[0];

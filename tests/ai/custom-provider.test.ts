@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanBaseUrl, providerOfKey } from "@/lib/ai-presets";
-import { listModels, ProviderError, runStep, writeText, type AiTarget } from "@/server/ai/providers";
+import { listModels, pickDefaultModel, ProviderError, runStep, writeText, type AiTarget } from "@/server/ai/providers";
 
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "93.184.216.34" }] }));
 const kimi: AiTarget = { provider: "custom", providerName: "Kimi", baseUrl: "https://api.moonshot.ai/v1" };
@@ -50,9 +50,30 @@ describe("custom AI providers", () => {
       if (url.endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "moonshotai/kimi-k3.1-pro" }, { id: "mistralai/mistral-large-4" }] }));
       return otherWorks && JSON.parse(init.body as string).model.startsWith("mistralai") ? new Response(JSON.stringify({ choices: [{ message: { content: "Hello" } }] })) : busy();
     }));
-    expect(await writeText(nvidia, "k", "moonshotai/kimi-k3.1-pro", "s", "p")).toEqual({ text: "Hello", model: "mistralai/mistral-large-4" });
+    expect(await writeText({ ...nvidia, key: "k", model: "moonshotai/kimi-k3.1-pro" }, "s", "p")).toEqual({ text: "Hello", model: "mistralai/mistral-large-4", by: "NVIDIA" });
     otherWorks = false;
-    await expect(writeText(nvidia, "k", "moonshotai/kimi-k3.1-pro", "s", "p")).rejects.toThrow(/^NVIDIA is too busy right now[^{]*$/);
+    await expect(writeText({ ...nvidia, key: "k", model: "moonshotai/kimi-k3.1-pro" }, "s", "p")).rejects.toThrow(/^NVIDIA is too busy right now[^{]*$/);
+  });
+
+  const groq = { provider: "custom" as const, providerName: "Groq", baseUrl: "https://api.groq.com/openai/v1", key: "g", model: "openai/gpt-oss-120b" };
+  const ok = () => new Response(JSON.stringify({ choices: [{ message: { content: "Hello" } }] }));
+
+  it("starts Groq on its best model", () => {
+    expect(pickDefaultModel(groq, ["allam-2-7b", "llama-3.3-70b-versatile", "openai/gpt-oss-120b"])).toBe("openai/gpt-oss-120b");
+  });
+
+  it("waits out a short Groq limit", async () => {
+    let n = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => (n++ ? ok() : new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }))));
+    expect((await writeText(groq, "s", "p")).text).toBe("Hello");
+  });
+
+  it("uses the backup AI, with its own key, when the first is at its limit", async () => {
+    const f = vi.fn(async (url: string, init: RequestInit) => (url.startsWith(groq.baseUrl) ? new Response("{}", { status: 429 }) : (void init, ok())));
+    vi.stubGlobal("fetch", f);
+    const r = await writeText({ ...groq, backup: { ...kimi, key: "b", model: "kimi" } }, "s", "p");
+    expect(r).toEqual({ text: "Hello", model: "kimi", by: "Kimi" });
+    expect((f.mock.calls[1][1].headers as Record<string, string>).authorization).toBe("Bearer b");
   });
 
   it("recognises whose key was pasted", () => {

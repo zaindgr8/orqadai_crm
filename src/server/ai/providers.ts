@@ -31,7 +31,7 @@ export const targetLabel = (t: AiTarget) => t.providerName || PROVIDERS[t.provid
 const targetCompany = (t: AiTarget) => t.providerName || PROVIDERS[t.provider].company;
 
 export class ProviderError extends Error {
-  constructor(message: string, readonly status?: number, /** too busy or too slow right now, so another try may work */ readonly busy = false) {
+  constructor(message: string, readonly status?: number, /** too busy or too slow right now, so another try may work */ readonly busy = false, /** how long a rate limit lasts, when it is short */ readonly retryAfterMs?: number) {
     super(message);
   }
 }
@@ -85,11 +85,17 @@ export async function call(t: AiTarget, key: string, path: string, body?: unknow
     /* non-JSON error page */
   }
   if (!res.ok) {
-    const err = json.error as { message?: string } | string | undefined;
+    const err = json.error as { message?: string; code?: string } | string | undefined;
     const detail = ((typeof err === "string" ? err : err?.message) || (typeof json.message === "string" ? json.message : "")).replace(/\{[\s\S]*$/, "").trim().slice(0, 160);
     const who = targetCompany(t);
     if (res.status === 401 || res.status === 403) throw new ProviderError(`${who} rejected the API key. Check it in Settings → AI assistant, and that you picked the provider the key came from.`, res.status);
-    if (res.status === 429) throw new ProviderError(`${who} says the key is over its limit or out of credit. ${detail}`.trim(), 429);
+    if (res.status === 429) {
+      const wait = Number(res.headers.get("retry-after"));
+      throw new ProviderError(`${who} says the key is over its limit or out of credit. ${detail}`.trim(), 429, false, wait > 0 && wait <= 30 ? wait * 1000 + 300 : undefined);
+    }
+    if (res.status === 413) throw new ProviderError(`That request is too big for your ${who} plan. Ask something shorter, upgrade the plan, or use another AI in Settings → AI assistant.`, 413);
+    // Groq says this when the model wrote a broken tool call. Another try usually works.
+    if (res.status === 400 && typeof err === "object" && err?.code === "tool_use_failed") throw new ProviderError(`${who} couldn't finish that. Try again.`, 400, true);
     if (res.status === 404) throw new ProviderError(`${who} couldn't find that model. Pick another model in Settings → AI assistant.`, 404);
     if (res.status >= 500) throw new ProviderError(`${who} is too busy right now. Wait a minute and try again, or pick another model in Settings → AI assistant.`, res.status, true);
     throw new ProviderError(`${who} returned an error (${res.status})${detail ? `: ${detail}` : "."}`, res.status);
@@ -112,7 +118,7 @@ export async function listModels(t: AiTarget, key: string): Promise<string[]> {
   }
   const j = (await call(t, key, "/models", undefined, 15_000)) as { data?: { id: string; created?: number }[] } | { id: string; created?: number }[];
   let rows = (Array.isArray(j) ? j : j.data) ?? [];
-  if (p === "custom") rows = rows.filter((m) => m?.id && !/(embed|tts|whisper|transcri|image|moderation|rerank|guard)/i.test(m.id));
+  if (p === "custom") rows = rows.filter((m) => m?.id && !/(embed|tts|whisper|transcri|image|moderation|rerank|guard|orpheus|safeguard)/i.test(m.id));
   if (p === "openai") {
     rows = rows
       .filter((m) => /^(gpt-|o\d|chatgpt-)/.test(m.id) && !/(audio|realtime|tts|transcribe|image|search|embedding|moderation|instruct|codex|dall)/.test(m.id))
@@ -121,8 +127,12 @@ export async function listModels(t: AiTarget, key: string): Promise<string[]> {
   return rows.map((m) => m.id);
 }
 
-export function pickDefaultModel(p: AiProvider, models: string[]) {
-  const d = PROVIDERS[p].defaultModel;
+/** The best starting model: Groq lists its models in no useful order. */
+const GROQ_FIRST = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"];
+
+export function pickDefaultModel(t: AiTarget, models: string[]) {
+  if (onHost(t, GROQ_HOST)) return GROQ_FIRST.find((m) => models.includes(m)) ?? models[0];
+  const d = PROVIDERS[t.provider].defaultModel;
   return d && models.includes(d) ? d : models[0];
 }
 
@@ -135,51 +145,90 @@ export async function testModel(t: AiTarget, key: string, model: string) {
 }
 
 export async function runStep(t: AiTarget, key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[], timeoutMs?: number): Promise<StepResult> {
-  if (t.provider === "anthropic") return anthropicStep(key, model, system, history, tools);
-  if (t.provider === "google") return geminiStep(key, model, system, history, tools);
+  if (t.provider === "anthropic") return anthropicStep(key, model, system, history, tools, timeoutMs);
+  if (t.provider === "google") return geminiStep(key, model, system, history, tools, timeoutMs);
   return openAiStep(t, key, model, system, history, tools, timeoutMs);
 }
 
-/** Quick, capable writers in NVIDIA's free catalogue, for when the chosen model's queue is full. */
+/** An AI with its key and model. "backup" is a second AI to use when this one is slow, busy or at its limit. */
+export type ReadyAi = AiTarget & { key: string; model: string };
+export type AiWithBackup = ReadyAi & { backup?: ReadyAi | null };
+
 const NVIDIA_HOST = "https://integrate.api.nvidia.com";
+const GROQ_HOST = "https://api.groq.com";
+const onHost = (t: AiTarget, host: string) => t.provider === "custom" && !!t.baseUrl?.startsWith(`${host}/`);
+
+/** Quick, capable models in NVIDIA's free catalogue, for when the chosen model's queue is full. */
 const STAND_INS = [/mistral-(large|medium|small)/, /glm-.*flash/, /minimax-.*flash/, /nemotron-.*lightning/];
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
- * Write one piece of text. If the AI is busy it tries again, and on NVIDIA (where every model is on
- * the same free key) it moves to another model rather than waiting in the queue.
+ * One model step that doesn't give up at the first problem. It waits out a short rate limit, tries
+ * again or moves to another NVIDIA model when the chosen one is busy, then falls back to the backup AI.
  */
-export async function writeText(t: AiTarget, key: string, model: string, system: string, prompt: string): Promise<{ text: string; model: string }> {
-  const history: ChatMsg[] = [{ role: "user", text: prompt }];
-  const nvidia = t.provider === "custom" && !!t.baseUrl?.startsWith(NVIDIA_HOST);
-  const deadline = Date.now() + 100_000;
-  const once = async (m: string, ms: number) => {
-    const r = await runStep(t, key, m, system, history, [], ms);
-    if (!r.text.trim()) throw new ProviderError(`${targetLabel(t)} didn't return any text. Try again.`, undefined, true);
-    return { text: r.text, model: m };
+export async function runReliably(ai: AiWithBackup, system: string, history: ChatMsg[], tools: ToolSpec[], budgetMs = 55_000): Promise<{ step: StepResult; used: ReadyAi }> {
+  const deadline = Date.now() + budgetMs;
+  const left = () => deadline - Date.now();
+  let first: ProviderError | undefined;
+  /** Returns null when it's worth trying something else. */
+  const attempt = async (t: ReadyAi, ms: number) => {
+    const until = Date.now() + ms;
+    for (;;) {
+      try {
+        const step = await runStep(t, t.key, t.model, system, history, tools, Math.max(1_000, Math.min(until, deadline) - Date.now()));
+        if (!step.text.trim() && !step.toolCalls.length) throw new ProviderError(`${targetLabel(t)} didn't return any text. Try again.`, undefined, true);
+        return step;
+      } catch (e) {
+        if (!(e instanceof ProviderError)) throw e;
+        first ??= e;
+        // A rate limit that clears in a few seconds: wait, unless another AI is ready now.
+        if (e.status === 429 && e.retryAfterMs && !ai.backup && e.retryAfterMs + 5_000 < left()) {
+          await sleep(e.retryAfterMs);
+          continue;
+        }
+        return null;
+      }
+    }
   };
-  let first: ProviderError;
-  try {
-    return await once(model, nvidia ? 40_000 : 55_000);
-  } catch (e) {
-    if (!(e instanceof ProviderError && e.busy)) throw e;
-    first = e;
+
+  const nvidia = onHost(ai, NVIDIA_HOST);
+  const own = await attempt(ai, ai.backup || nvidia ? 20_000 : budgetMs);
+  if (own) return { step: own, used: ai };
+  const stop = first as ProviderError;
+
+  if (ai.backup && left() > 5_000) {
+    const step = await attempt(ai.backup, left());
+    if (step) return { step, used: ai.backup };
   }
-  let next = [model];
-  if (nvidia) {
-    const all = await listModels(t, key).catch(() => []);
-    next = STAND_INS.map((re) => all.find((m) => re.test(m) && m !== model)).filter((m) => m !== undefined);
-  }
-  for (const m of next) {
-    const left = deadline - Date.now();
-    if (left < 8_000) break;
-    try {
-      return await once(m, Math.min(left, 35_000));
-    } catch (e) {
-      if (!(e instanceof ProviderError)) throw e;
-      if (e.status === 401 || e.status === 429) throw e;
+  // Another try on the same key only helps when the service was busy.
+  if (stop.busy) {
+    let models = [ai.model];
+    if (nvidia) {
+      const all = await listModels(ai, ai.key).catch(() => []);
+      models = STAND_INS.map((re) => all.find((m) => re.test(m) && m !== ai.model)).filter((m) => m !== undefined);
+    }
+    for (const model of models) {
+      if (left() < 5_000) break;
+      const t = { ...ai, model };
+      const step = await attempt(t, nvidia ? 20_000 : left());
+      if (step) return { step, used: t };
     }
   }
-  throw first;
+  throw stop;
+}
+
+/** Write one piece of text. */
+export async function writeText(ai: AiWithBackup, system: string, prompt: string): Promise<{ text: string; model: string; by: string }> {
+  const { step, used } = await runReliably(ai, system, [{ role: "user", text: prompt }], [], 100_000);
+  return { text: step.text, model: used.model, by: targetLabel(used) };
+}
+
+/** Groq's main models are text only, so photos go to one that can see. */
+export async function visionModel(t: AiTarget, key: string, model: string) {
+  if (!onHost(t, GROQ_HOST)) return model;
+  const all = await listModels(t, key).catch(() => []);
+  return all.find((m) => /qwen3\.[68]-27b|llama-4/.test(m)) ?? model;
 }
 
 function parseResult(text: string): unknown {
@@ -190,7 +239,7 @@ function parseResult(text: string): unknown {
   }
 }
 
-async function anthropicStep(key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
+async function anthropicStep(key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[], timeoutMs?: number): Promise<StepResult> {
   type Block = Record<string, unknown>;
   const messages: { role: "user" | "assistant"; content: Block[] }[] = [];
   const push = (role: "user" | "assistant", blocks: Block[]) => {
@@ -210,7 +259,7 @@ async function anthropicStep(key: string, model: string, system: string, history
     system,
     messages,
     tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })),
-  })) as { content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  }, timeoutMs)) as { content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } };
   const content = j.content ?? [];
   return {
     text: content.filter((b) => b.type === "text").map((b) => String(b.text ?? "")).join("\n").trim(),
@@ -260,7 +309,7 @@ async function openAiStep(t: AiTarget, key: string, model: string, system: strin
   };
 }
 
-async function geminiStep(key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[]): Promise<StepResult> {
+async function geminiStep(key: string, model: string, system: string, history: ChatMsg[], tools: ToolSpec[], timeoutMs?: number): Promise<StepResult> {
   type Part = Record<string, unknown>;
   const contents: { role: "user" | "model"; parts: Part[] }[] = [];
   const push = (role: "user" | "model", parts: Part[]) => {
@@ -290,7 +339,7 @@ async function geminiStep(key: string, model: string, system: string, history: C
     systemInstruction: { parts: [{ text: system }] },
     contents,
     tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.schema })) }],
-  })) as { candidates?: { content?: { role?: string; parts?: Part[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+  }, timeoutMs)) as { candidates?: { content?: { role?: string; parts?: Part[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
   const cand = j.candidates?.[0];
   const parts = cand?.content?.parts;
   if (!parts) throw new ProviderError(`Gemini didn't return an answer${cand?.finishReason ? ` (${cand.finishReason})` : ""}. Try rephrasing.`);

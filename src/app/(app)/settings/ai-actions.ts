@@ -72,7 +72,7 @@ export async function checkAiKeyAction(_: AiKeyState, formData: FormData): Promi
     const models = await listModels(t, key);
     if (models.length === 0 && t.provider !== "custom") return { choice, error: "The key works, but it has no chat models. Check the key's project or plan." };
     // A long list (OpenRouter has hundreds) has no sensible first pick, so the person chooses.
-    return { choice, models, model: t.provider === "custom" && models.length > 20 ? "" : pickDefaultModel(t.provider, models) };
+    return { choice, models, model: t.provider === "custom" && models.length > 20 ? "" : pickDefaultModel(t, models) };
   } catch (e) {
     // Some services don't list their models. The person types the name, and saving tests it.
     if (t.provider === "custom" && e instanceof ProviderError && (e.status === 404 || e.status === 405)) return { choice, models: [] };

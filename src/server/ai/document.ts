@@ -1,5 +1,5 @@
 import "server-only";
-import { call, ProviderError, targetLabel, type AiTarget } from "./providers";
+import { call, ProviderError, targetLabel, visionModel, type AiTarget } from "./providers";
 
 /**
  * Read one document (PDF or photo) with the company's own AI key and return the JSON the
@@ -34,7 +34,7 @@ export async function readDocument(
       ? { type: "file", file: { filename: file.name || "form-a.pdf", file_data: `data:${file.mime};base64,${file.base64}` } }
       : { type: "image_url", image_url: { url: `data:${file.mime};base64,${file.base64}` } };
     const j = (await call(t, key, "/chat/completions", {
-      model,
+      model: await visionModel(t, key, model),
       ...(p === "openai" ? { response_format: { type: "json_object" } } : {}),
       messages: [{ role: "user", content: [part, { type: "text", text: prompt }] }],
     }, 90_000)) as { choices?: { message?: { content?: string } }[] };

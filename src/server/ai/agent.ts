@@ -5,7 +5,7 @@ import { leadScope } from "../leads/access";
 import { assistantTools, callTool, SERVER_INSTRUCTIONS, toolTitle } from "../mcp/tools";
 import type { McpSession } from "../mcp/auth";
 import { decryptSecret } from "./crypto";
-import { ProviderError, runStep, targetLabel, type ChatMsg, type ToolCall } from "./providers";
+import { ProviderError, runReliably, targetLabel, type AiWithBackup, type ChatMsg, type ReadyAi, type ToolCall } from "./providers";
 
 /** What the browser receives, one JSON object per line. */
 export type AssistantEvent =
@@ -105,7 +105,17 @@ export async function aiSettingsFor(orgId: string, userId: string) {
 /** The same, with the key decrypted. */
 export async function loadAiConfig(orgId: string, userId: string) {
   const cfg = await aiSettingsFor(orgId, userId);
-  return cfg ? { ...cfg, key: decryptSecret(cfg.encryptedKey) } : null;
+  if (!cfg) return null;
+  const ready = { ...cfg, key: decryptSecret(cfg.encryptedKey) };
+  // With a key of their own, the company's AI steps in when theirs is slow or at its limit.
+  const company = cfg.own ? await companyAi(orgId) : null;
+  let backup: ReadyAi | null = null;
+  try {
+    if (company) backup = { provider: company.provider, providerName: company.providerName, baseUrl: company.baseUrl, model: company.model, key: decryptSecret(company.encryptedKey) };
+  } catch {
+    /* the company's key can't be read, so there is no backup */
+  }
+  return { ...ready, backup: backup && backup.key !== ready.key ? backup : null };
 }
 
 async function contextLine(s: McpSession, ctx: AssistantContext) {
@@ -279,11 +289,16 @@ export async function* runAssistant(s: McpSession, input: AssistantInput): Async
     return h;
   };
 
+  let ai: AiWithBackup = cfg;
+  // The chat route may run for 60 seconds in all.
+  const stopAt = Date.now() + 52_000;
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
-      const r = await runStep(cfg, cfg.key, cfg.model, system, window(), tools);
-      const meta: Meta = { toolCalls: r.toolCalls, raw: r.raw, provider: cfg.provider, usage: r.usage, model: cfg.model };
-      history.push({ role: "assistant", text: r.text, toolCalls: r.toolCalls, raw: r.raw, provider: cfg.provider });
+      const { step: r, used } = await runReliably(ai, system, window(), tools, Math.max(8_000, stopAt - Date.now()));
+      // Stay with whichever AI answered, so the rest of this reply doesn't wait for the slow one again.
+      if (used !== ai) ai = { ...used, backup: null };
+      const meta: Meta = { toolCalls: r.toolCalls, raw: r.raw, provider: used.provider, usage: r.usage, model: used.model };
+      history.push({ role: "assistant", text: r.text, toolCalls: r.toolCalls, raw: r.raw, provider: used.provider });
 
       if (r.toolCalls.length === 0) {
         await save(conv, "assistant", r.text || "Done.", meta);
