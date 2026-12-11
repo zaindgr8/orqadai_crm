@@ -1,21 +1,15 @@
-import { NextResponse } from "next/server";
-import { q, sb } from "@/engage/lib/supabase";
-import { requirePlatformAdmin } from "@/engage/lib/tenant/api";
-import { listWorkspaces, retellCreds, twilioCreds } from "@/engage/lib/tenant/workspaces";
-import { getWalletBalance, lowBalance, retellSpend30d } from "@/engage/lib/billing/wallet";
-import { twilioBilling } from "@/engage/lib/billing/twilio";
+import "server-only";
+import { q, sb } from "../supabase";
+import { listWorkspaces, retellCreds, twilioCreds } from "../tenant/workspaces";
+import { getWalletBalance, lowBalance, retellSpend30d } from "./wallet";
+import { twilioBilling } from "./twilio";
 
-export const dynamic = "force-dynamic";
-
-// Platform admin only: every workspace's wallet, Retell spend and Twilio
-// balance, with a flag where attention is needed. Retell's own credit balance
-// can't be read (no API), so the flag covers the wallet and Twilio only:
-// a negative or nearly-empty wallet, or a Twilio balance under $5.
-export async function GET() {
-  const g = await requirePlatformAdmin();
-  if ("response" in g) return g.response;
-  const rows = [];
-  for (const ws of await listWorkspaces()) {
+/**
+ * Every workspace's wallet, Retell spend and Twilio balance, flagged where attention is needed:
+ * a negative or nearly-empty wallet, or a Twilio balance under $5. Retell's own credit can't be read.
+ */
+export async function walletOverview() {
+  const rows = (await listWorkspaces()).map(async (ws) => {
     const [balanceCents, retell, twilio, lastTopup] = await Promise.all([
       getWalletBalance(ws.id),
       retellSpend30d(ws),
@@ -25,7 +19,7 @@ export async function GET() {
       ),
     ]);
     const twilioLow = Boolean(twilio && !twilio.error && twilio.balanceMinor < 500);
-    rows.push({
+    return {
       id: ws.id,
       name: ws.name,
       status: ws.status,
@@ -41,7 +35,7 @@ export async function GET() {
       twilioError: twilio?.error ?? null,
       lastTopupAt: lastTopup[0]?.created_at ?? null,
       needsAttention: lowBalance(balanceCents, retell.costCents) || twilioLow,
-    });
-  }
-  return NextResponse.json({ workspaces: rows }, { headers: { "Cache-Control": "no-store" } });
+    };
+  });
+  return Promise.all(rows);
 }

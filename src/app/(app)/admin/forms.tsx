@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import type { AdminFormState } from "./actions";
-import { adminAddUserAction, createCompanyAction, resetPasswordAction, setSeoLimitAction, updateOrgPlanAction } from "./actions";
+import { adminAddUserAction, resetPasswordAction, setSeoLimitAction } from "./actions";
 
-function Message({ state }: { state: AdminFormState }) {
+export function Message({ state }: { state: AdminFormState }) {
   if (state?.error) return <p className="text-sm text-coral-dark">{state.error}</p>;
   if (state?.ok) return <p className="text-sm text-brand-dark">{state.ok}</p>;
   return null;
@@ -17,7 +17,7 @@ function suggestPassword() {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
-function PasswordField({ name = "password" }: { name?: string }) {
+export function PasswordField({ name = "password" }: { name?: string }) {
   return (
     <div className="flex gap-2">
       <input name={name} required minLength={8} autoComplete="off" placeholder="Temporary password" className="input font-mono" id={`pw-${name}`} />
@@ -32,79 +32,6 @@ function PasswordField({ name = "password" }: { name?: string }) {
         Generate
       </button>
     </div>
-  );
-}
-
-export function NewCompanyForm({ defaultUntil }: { defaultUntil: string }) {
-  const [state, action, pending] = useActionState(createCompanyAction, undefined);
-  return (
-    <form action={action} className="card space-y-5 p-6">
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 font-semibold">Company</legend>
-        <div className="sm:col-span-2">
-          <label className="label" htmlFor="company">Company name</label>
-          <input id="company" name="company" required className="input" placeholder="e.g. Marina Heights Real Estate" />
-        </div>
-      </fieldset>
-      <fieldset className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
-        <legend className="mb-2 font-semibold">Owner login</legend>
-        <div>
-          <label className="label" htmlFor="ownerName">Owner name</label>
-          <input id="ownerName" name="ownerName" required className="input" />
-        </div>
-        <div>
-          <label className="label" htmlFor="email">Owner email (their login)</label>
-          <input id="email" name="email" type="email" required className="input" />
-        </div>
-        <div className="sm:col-span-2">
-          <label className="label">Temporary password</label>
-          <PasswordField />
-          <p className="mt-1 text-xs text-slate-500">Copy it before saving and share it with the owner privately.</p>
-        </div>
-      </fieldset>
-      <PlanFields seats={10} until={defaultUntil} price={null} note="" />
-      <Message state={state} />
-      <button disabled={pending} className="btn-primary h-10 w-full sm:w-auto">{pending ? "Creating…" : "Create company and switch it on"}</button>
-    </form>
-  );
-}
-
-function PlanFields({ seats, until, price, note }: { seats: number; until: string; price: number | null; note: string }) {
-  return (
-    <fieldset className="grid gap-4 border-t border-line pt-5 sm:grid-cols-3">
-      <legend className="mb-2 font-semibold">Plan</legend>
-      <div>
-        <label className="label" htmlFor="seats">Users (seats)</label>
-        <input id="seats" name="seats" type="number" min={1} defaultValue={seats} required className="input" />
-      </div>
-      <div>
-        <label className="label" htmlFor="accessUntil">Access until</label>
-        <input id="accessUntil" name="accessUntil" type="date" defaultValue={until} className="input" />
-      </div>
-      <div>
-        <label className="label" htmlFor="annualPrice">Price per year (AED)</label>
-        <input id="annualPrice" name="annualPrice" inputMode="numeric" defaultValue={price ?? ""} placeholder="e.g. 10,000" className="input" />
-      </div>
-      <div className="sm:col-span-3">
-        <label className="label" htmlFor="adminNote">Private note</label>
-        <textarea id="adminNote" name="adminNote" rows={2} defaultValue={note} placeholder="e.g. Paid by bank transfer on 1 Dec, invoice #12" className="input" />
-      </div>
-    </fieldset>
-  );
-}
-
-export function PlanForm({ orgId, name, seats, until, price, note }: { orgId: string; name: string; seats: number; until: string; price: number | null; note: string }) {
-  const [state, action, pending] = useActionState(updateOrgPlanAction.bind(null, orgId), undefined);
-  return (
-    <form action={action} className="space-y-4">
-      <div>
-        <label className="label" htmlFor="name">Company name</label>
-        <input id="name" name="name" defaultValue={name} required className="input" />
-      </div>
-      <PlanFields seats={seats} until={until} price={price} note={note} />
-      <Message state={state} />
-      <button disabled={pending} className="btn-primary">{pending ? "Saving…" : "Save plan"}</button>
-    </form>
   );
 }
 

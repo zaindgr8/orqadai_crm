@@ -67,7 +67,7 @@ export const activityTypeEnum = pgEnum("activity_type", [
 export const priorityEnum = pgEnum("priority", ["high", "medium", "low"]);
 
 /** Company access, controlled from /admin by Devmate. */
-export const orgStatusEnum = pgEnum("org_status", ["pending", "active", "suspended"]);
+export const orgStatusEnum = pgEnum("org_status", ["pending", "active", "suspended", "rejected"]);
 
 export const taskTypeEnum = pgEnum("task_type", ["call", "callback", "meeting", "site_visit", "follow_up", "other"]);
 
@@ -781,6 +781,32 @@ export const teamMembers = pgTable(
   (t) => [index("team_members_org_idx").on(t.orgId)],
 );
 
+/** What a company can buy: which products, how many seats, for how long. Set up by Devmate in /admin/packages. */
+export const packages = pgTable("packages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  products: text("products").array().notNull().default(sql`ARRAY['crm']::text[]`),
+  /** Parts of Engage: whatsapp, calls. */
+  engageModules: text("engage_modules").array().notNull().default(sql`ARRAY[]::text[]`),
+  autoListing: boolean("auto_listing").notNull().default(false),
+  seats: integer("seats").notNull().default(10),
+  /** How long access lasts. Null = no end date. */
+  months: integer("months").default(12),
+  /** AED for the year. */
+  annualPrice: integer("annual_price"),
+  ...timestamps,
+});
+
+/** Admin details about a company: the package it's on, and why it was rejected. */
+export const orgPlans = pgTable("org_plans", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  packageId: uuid("package_id").references(() => packages.id, { onDelete: "set null" }),
+  rejectReason: text("reject_reason"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** A named set of filters on the leads page, for one person or shared with the company. */
 export const savedViews = pgTable(
   "saved_views",
@@ -1010,6 +1036,7 @@ export type AiSettings = typeof aiSettings.$inferSelect;
 export type AiMessage = typeof aiMessages.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
+export type Package = typeof packages.$inferSelect;
 export type Lead = typeof leads.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
 export type Task = typeof tasks.$inferSelect;

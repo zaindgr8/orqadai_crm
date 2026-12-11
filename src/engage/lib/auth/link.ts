@@ -16,7 +16,7 @@ export interface CrmIdentity {
   user: { email: string; name: string; role: "owner" | "manager" | "agent"; isPlatformAdmin: boolean };
 }
 
-interface UserRow { username: string; display_name: string; role: Role; modules: string[]; active: boolean; platform_admin: boolean; workspace_id: string }
+export interface UserRow { username: string; display_name: string; role: Role; modules: string[]; active: boolean; platform_admin: boolean; workspace_id: string }
 interface WsRow { id: string; config: { crm?: { orgId?: string } } | null }
 
 const ROLE: Record<CrmIdentity["user"]["role"], Role> = { owner: "owner", manager: "admin", agent: "member" };
@@ -32,7 +32,7 @@ async function freeUsername(email: string) {
 }
 
 /** The company's Engage workspace id, creating (or adopting) it on first use. */
-async function workspaceFor(id: CrmIdentity, existing?: UserRow): Promise<string> {
+export async function workspaceFor(id: CrmIdentity, existing?: UserRow): Promise<string> {
   const hit = byOrg.get(id.org.id);
   if (hit && Date.now() - hit.at < 60_000) return hit.id;
   const linked = await sb<WsRow[]>(`workspaces?config->crm->>orgId=eq.${q(id.org.id)}&select=id,config&limit=1`);

@@ -9,3 +9,6 @@ export function StatusPill({ status }: { status: OrgStatus }) {
 export function fmtDate(d: Date) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dubai" });
 }
+
+/** "CRM + Engage", from the products a company has. */
+export const productNames = (products: string[]) => [products.includes("crm") && "CRM", products.includes("engage") && "Engage"].filter(Boolean).join(" + ") || "Nothing yet";

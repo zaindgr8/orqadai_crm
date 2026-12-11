@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { requirePlatformAdmin, sameOrigin } from "@/engage/lib/tenant/api";
+import { pauseEndedCompanies } from "@/engage/lib/tenant/companies";
 import { reconcileAllWorkspaces } from "@/engage/lib/billing/wallet";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,9 @@ export async function GET(req: Request) {
   if (!secret || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return Response.json({ ok: true, workspaces: await reconcileAllWorkspaces() });
+  const workspaces = await reconcileAllWorkspaces();
+  const paused = await pauseEndedCompanies().catch((e) => (console.error("[engage] pause", e), []));
+  return Response.json({ ok: true, workspaces, paused });
 }
 
 export async function POST(req: Request) {

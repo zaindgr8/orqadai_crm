@@ -4,11 +4,16 @@ import { notFound } from "next/navigation";
 import { asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
-import { formatMoney, formatPhone, timeAgo } from "@/lib/labels";
+import { formatMoney, formatPhone, nowMs, timeAgo } from "@/lib/labels";
 import { Initials } from "@/components/ui";
-import { approveOrgAction, setOrgProductAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
-import { orgHasProduct, PRODUCTS, type ProductKey } from "@/server/products";
-import { AddUserForm, PlanForm, ResetPasswordForm, SeoLimitForm } from "../forms";
+import { approveOrgAction, openEngageAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
+import { orgHasProduct } from "@/server/products";
+import { AddUserForm, ResetPasswordForm, SeoLimitForm } from "../forms";
+import { AccessForm, RejectForm } from "../access-form";
+import { packageOption } from "../package-option";
+import { companyPlan, listPackages } from "@/server/packages";
+import { engageByCompany } from "@/engage/lib/tenant/companies";
+import { addMonths, dubaiDay } from "@/lib/plan-dates";
 import { AiKeyForm } from "../../settings/ai-key-form";
 import { companyAi } from "@/server/ai/agent";
 import { spentThisMonth } from "@/server/seo/dataforseo";
@@ -25,7 +30,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
   const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, id)).limit(1);
   if (!org) notFound();
 
-  const [members, [usage], seoSpent, ai] = await Promise.all([
+  const [members, [usage], seoSpent, ai, engage, packages, plan] = await Promise.all([
     db.select().from(schema.users).where(eq(schema.users.orgId, id)).orderBy(asc(schema.users.createdAt)),
     db
       .select({
@@ -37,17 +42,25 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
       .from(sql`(select 1) as one`),
     spentThisMonth(id),
     companyAi(id),
+    engageByCompany(),
+    listPackages(),
+    companyPlan(id),
   ]);
 
   const activeUsers = members.filter((m) => m.isActive).length;
-  const until = org.accessUntil ? org.accessUntil.toISOString().slice(0, 10) : "";
+  const today = dubaiDay(nowMs());
+  const approving = org.status === "pending" || org.status === "rejected";
+  const until = org.accessUntil ? dubaiDay(org.accessUntil.getTime()) : approving ? addMonths(today, 12) : "";
+  const ws = engage?.byOrg.get(id);
+  const owner = members.find((m) => m.role === "owner" && m.isActive);
 
   return (
     <>
       <Link href="/admin" className="text-sm text-slate-500 hover:text-ink">← Companies</Link>
-      {sp.created === "1" && (
+      {sp.created && (
         <p className="mt-4 rounded-lg border border-mint bg-mint-soft px-4 py-3 text-sm text-brand-dark">
           Company created and switched on. Send the owner their email and temporary password. They sign in at <b>/login</b>.
+          {sp.created === "engage" && " Engage isn't set up yet: press Save below to try again."}
         </p>
       )}
 
@@ -63,9 +76,9 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
           </p>
         </div>
         <div className="flex gap-2">
-          {org.status !== "active" && (
+          {org.status === "suspended" && (
             <form action={approveOrgAction.bind(null, org.id)}>
-              <button className="btn-primary h-10">Approve and switch on</button>
+              <button className="btn-primary h-10">Switch back on</button>
             </form>
           )}
           {org.status === "active" && org.id !== session.org.id && (
@@ -93,30 +106,26 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <section className="card p-6 lg:col-span-5">
-          <h2 className="text-lg font-bold">Products</h2>
-          <p className="mt-1 text-sm text-slate">Which parts of Orqad AI this company can use. People switch between them at the top of the sidebar.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {(Object.keys(PRODUCTS) as ProductKey[]).filter((k) => !("hidden" in PRODUCTS[k])).map((k) => {
-              const p = PRODUCTS[k];
-              const soon = "soon" in p;
-              const on = org.products.includes(k);
-              return (
-                <div key={k} className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${on ? "border-coral/50 bg-peach/40" : "border-line"}`}>
-                  <div>
-                    <p className="font-semibold">{p.label}</p>
-                    <p className="text-sm text-slate">{p.description}</p>
-                  </div>
-                  {soon ? (
-                    <span className="pill shrink-0">Soon</span>
-                  ) : (
-                    <form action={setOrgProductAction.bind(null, org.id, k, !on)}>
-                      <button className={on ? "btn-secondary h-8 px-3 text-xs" : "btn-primary h-8 px-3 text-xs"}>{on ? "Switch off" : "Switch on"}</button>
-                    </form>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <h2 className="mb-4 text-lg font-bold">Package and access</h2>
+          {plan?.rejectReason && org.status === "rejected" && <p className="mb-4 text-sm text-coral-dark">Rejected: {plan.rejectReason}</p>}
+          <AccessForm
+            orgId={org.id}
+            approving={approving}
+            today={today}
+            locked={!engage}
+            packages={(packages ?? []).map(packageOption)}
+            start={{
+              name: org.name,
+              packageId: plan?.packageId ?? "",
+              products: org.products.filter((k) => k === "crm" || k === "engage"),
+              modules: ws?.modules ?? ["whatsapp", "calls"],
+              autoListing: ws?.features.includes("proptech_auto_listing") ?? false,
+              seats: org.seats,
+              until,
+              price: org.annualPrice,
+              note: org.adminNote ?? "",
+            }}
+          />
           {orgHasProduct(org, "seo") && (
             <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
               <div>
@@ -136,12 +145,36 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
           <AiKeyForm scope={`org:${org.id}`} current={ai && { provider: ai.provider, providerName: ai.providerName, baseUrl: ai.baseUrl, model: ai.model, keyLast4: ai.keyLast4, autoAct: ai.autoAct }} />
         </section>
 
-        <section className="card p-6 lg:col-span-2">
-          <h2 className="mb-4 text-lg font-bold">Plan and access</h2>
-          <PlanForm orgId={org.id} name={org.name} seats={org.seats} until={until} price={org.annualPrice} note={org.adminNote ?? ""} />
-        </section>
+        {org.status === "pending" && org.id !== session.org.id && (
+          <section id="reject" className="card scroll-mt-6 p-6 lg:col-span-5">
+            <h2 className="mb-3 text-lg font-bold">Reject this company</h2>
+            <p className="mb-4 text-sm text-slate-600">They won&apos;t be able to use Orqad AI. Nothing is deleted, and you can approve them later.</p>
+            <RejectForm orgId={org.id} company={org.name} ownerEmail={owner?.email ?? null} />
+          </section>
+        )}
 
-        <section className="card p-6 lg:col-span-3">
+        {(orgHasProduct(org, "engage") || ws) && (
+          <section className="card p-6 lg:col-span-2">
+            <h2 className="text-lg font-bold">Engage</h2>
+            {!engage ? <p className="mt-2 text-sm text-slate-500">Engage can&apos;t be reached right now.</p>
+              : !ws ? <p className="mt-2 text-sm text-slate-500">Not set up yet. Press Save under Package and access to set it up.</p>
+              : (
+                <>
+                  <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
+                    <dt className="text-slate-500">Status</dt><dd>{ws.status === "active" ? "On" : "Paused"}</dd>
+                    <dt className="text-slate-500">WhatsApp</dt><dd>{ws.connected.whatsapp ? "Connected" : "Not connected"}</dd>
+                    <dt className="text-slate-500">AI voice calls</dt><dd>{ws.connected.calls ? "Connected" : "Not connected"}</dd>
+                    <dt className="text-slate-500">Chats</dt><dd className="tabular-nums">{ws.conversations}</dd>
+                    <dt className="text-slate-500">People who use it</dt><dd className="tabular-nums">{ws.users}</dd>
+                    <dt className="text-slate-500">Setup steps done</dt><dd className="tabular-nums">{ws.setup.filter((x) => x.done).length} of {ws.setup.length}</dd>
+                  </dl>
+                  <form action={openEngageAction.bind(null, ws.id)} className="mt-4"><button className="btn-secondary">Open their Engage</button></form>
+                </>
+              )}
+          </section>
+        )}
+
+        <section className={`card p-6 ${orgHasProduct(org, "engage") || ws ? "lg:col-span-3" : "lg:col-span-5"}`}>
           <h2 className="text-lg font-bold">Who has access</h2>
           <p className="text-xs text-slate-500">
             {activeUsers} active of {org.seats} seats. The company&apos;s owner can add agents up to the seat limit; you can add anyone here.

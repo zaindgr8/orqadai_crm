@@ -54,7 +54,7 @@ export const LOST_REASON_LABELS: Record<LostReason, string> = {
   other: "Other",
 };
 
-export const ORG_STATUS_LABELS: Record<OrgStatus, string> = { pending: "Waiting for approval", active: "Active", suspended: "Suspended" };
+export const ORG_STATUS_LABELS: Record<OrgStatus, string> = { pending: "Waiting for approval", active: "Active", suspended: "Suspended", rejected: "Rejected" };
 
 export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
   draft: "Draft",

@@ -4,11 +4,14 @@ import { desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
 import { formatMoney, formatPhone, nowMs, ORG_STATUS_LABELS, timeAgo } from "@/lib/labels";
-import { approveOrgAction, suspendOrgAction } from "./actions";
+import { engageByCompany } from "@/engage/lib/tenant/companies";
+import { companyPackages } from "@/server/packages";
+import { LinkEngageForm } from "./access-form";
+import { approveOrgAction, openEngageAction, suspendOrgAction } from "./actions";
 import { resolveSupportRequestAction } from "@/app/(app)/support-actions";
 import { setPortalKeyStatusAction } from "@/app/(app)/(crm)/integrations/portal-key-actions";
 import { integrationName } from "@/lib/integrations";
-import { fmtDate, StatusPill } from "./ui";
+import { fmtDate, productNames, StatusPill } from "./ui";
 
 export const metadata: Metadata = { title: "Admin · Companies" };
 
@@ -30,8 +33,10 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       ownerPhone: sql<string | null>`(select u.phone from ${schema.users} u where u.org_id = organizations.id and u.role = 'owner' order by u.created_at limit 1)`,
     })
     .from(O)
-    .where(filter === "all" ? undefined : eq(O.status, filter as schema.OrgStatus))
-    .orderBy(sql`case ${O.status} when 'pending' then 0 when 'active' then 1 else 2 end`, desc(O.createdAt));
+    .where(filter === "all" ? undefined : sql`${O.status}::text = ${filter}`)
+    .orderBy(sql`case ${O.status}::text when 'pending' then 0 when 'active' then 1 when 'suspended' then 2 else 3 end`, desc(O.createdAt));
+
+  const [engage, onPackage] = await Promise.all([engageByCompany(), companyPackages()]);
 
   const R = schema.supportRequests;
   const requests = await db
@@ -68,7 +73,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         <div>
           <p className="eyebrow">Devmate admin</p>
           <h1 className="mt-1 text-3xl font-bold">Companies</h1>
-          <p className="mt-1 text-sm text-slate-500">Approve companies after payment, set their seats and how long access lasts.</p>
+          <p className="mt-1 text-sm text-slate-500">Approve or reject sign-ups, and decide what each company can use, for how many people and until when.</p>
         </div>
         <Link href="/admin/new" className="btn-primary h-10">+ New company</Link>
       </div>
@@ -146,7 +151,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       )}
 
       <nav className="mt-6 flex gap-1 text-sm">
-        {["all", "pending", "active", "suspended"].map((f) => (
+        {["all", "pending", "active", "suspended", "rejected"].map((f) => (
           <Link key={f} href={f === "all" ? "/admin" : `/admin?status=${f}`} className={`rounded-lg px-3 py-1.5 ${filter === f ? "bg-ink text-white" : "text-slate-600 hover:bg-white"}`}>
             {f === "all" ? "All" : ORG_STATUS_LABELS[f as schema.OrgStatus]}
           </Link>
@@ -154,15 +159,17 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       </nav>
 
       <div className="card mt-3 overflow-x-auto">
-        <table className="w-full min-w-[820px] text-sm">
+        <table className="w-full min-w-[960px] text-sm">
           <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-slate-400">
             <tr>
               <th className="px-4 py-3 font-medium">Company</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Package</th>
               <th className="px-4 py-3 font-medium">Seats used</th>
               <th className="px-4 py-3 font-medium">Access until</th>
               <th className="px-4 py-3 font-medium">Price / year</th>
               <th className="px-4 py-3 font-medium">Leads</th>
+              <th className="px-4 py-3 font-medium">Chats</th>
               <th className="px-4 py-3 text-right font-medium">Action</th>
             </tr>
           </thead>
@@ -187,6 +194,14 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   <td className="px-4 py-3">
                     <StatusPill status={org.status} />
                   </td>
+                  <td className="px-4 py-3">
+                    {org.status === "pending" || org.status === "rejected" ? <span className="text-slate-400">—</span> : (
+                      <>
+                        <p>{onPackage.get(org.id) ?? productNames(org.products)}</p>
+                        {onPackage.has(org.id) && onPackage.get(org.id) !== productNames(org.products) && <p className="text-xs text-slate-500">{productNames(org.products)}</p>}
+                      </>
+                    )}
+                  </td>
                   <td className="px-4 py-3 tabular-nums">
                     <span className={users > org.seats ? "font-semibold text-coral-dark" : ""}>{users}</span> / {org.seats}
                   </td>
@@ -196,11 +211,18 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   </td>
                   <td className="px-4 py-3 tabular-nums">{org.annualPrice ? formatMoney(org.annualPrice) : "—"}</td>
                   <td className="px-4 py-3 tabular-nums">{leads}</td>
+                  <td className="px-4 py-3 tabular-nums">{engage?.byOrg.get(org.id)?.conversations ?? "—"}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-2">
-                      {org.status !== "active" && (
+                      {org.status === "pending" && (
+                        <>
+                          <Link href={`/admin/${org.id}`} className="btn-primary h-8 px-3 text-xs">Approve</Link>
+                          <Link href={`/admin/${org.id}#reject`} className="btn-secondary h-8 px-3 text-xs text-coral-dark">Reject</Link>
+                        </>
+                      )}
+                      {org.status === "suspended" && (
                         <form action={approveOrgAction.bind(null, org.id)}>
-                          <button className="btn-primary h-8 px-3 text-xs">Approve</button>
+                          <button className="btn-primary h-8 px-3 text-xs">Switch back on</button>
                         </form>
                       )}
                       {org.status === "active" && org.id !== session.org.id && (
@@ -208,7 +230,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                           <button className="btn-secondary h-8 px-3 text-xs">Suspend</button>
                         </form>
                       )}
-                      <Link href={`/admin/${org.id}`} className="btn-secondary h-8 px-3 text-xs">Manage</Link>
+                      {org.status !== "pending" && <Link href={`/admin/${org.id}`} className="btn-secondary h-8 px-3 text-xs">Manage</Link>}
                     </div>
                   </td>
                 </tr>
@@ -216,12 +238,34 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-slate-500">No companies here.</td>
+                <td colSpan={9} className="px-4 py-10 text-center text-slate-500">No companies here.</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+
+      {!engage && <p className="mt-4 text-sm text-slate-500">Engage can&apos;t be reached right now, so its numbers are missing.</p>}
+      {engage && engage.unlinked.length > 0 && (
+        <section className="card mt-6 p-5">
+          <h2 className="font-semibold">Engage accounts without a company</h2>
+          <p className="text-xs text-slate-500">Set up before Engage joined the CRM. Link each to its company to manage both in one place. Link carefully: it can&apos;t be undone here.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {engage.unlinked.map((w) => (
+              <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium">{w.name}</p>
+                  <p className="text-xs text-slate-500">{[w.contactEmail, w.status === "active" ? "Active" : w.status === "pending" ? "Waiting" : "Paused", `${w.users} people`, `${w.conversations} chats`].filter(Boolean).join(" · ")}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <LinkEngageForm workspaceId={w.id} companies={rows.filter((r) => r.org.status === "active" && !engage.byOrg.has(r.org.id)).map((r) => ({ id: r.org.id, name: r.org.name }))} />
+                  <form action={openEngageAction.bind(null, w.id)}><button className="btn-secondary h-8 px-3 text-xs">Open</button></form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

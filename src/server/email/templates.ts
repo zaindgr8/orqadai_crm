@@ -95,6 +95,23 @@ export function adminNewSignupEmail(o: { name: string; company: string; email: s
 }
 
 /** To the owner when Devmate approves their company. */
+/** To the owner when their sign-up isn't approved. */
+export function workspaceRejectedEmail(o: { name: string; company: string; reason: string | null }): Email {
+  const f = firstName(o.name);
+  return {
+    subject: `About your request for ${o.company}`,
+    text: `Hi ${f},\n\nThanks for your interest in Orqad AI CRM. We're not able to approve ${o.company} at the moment.${o.reason ? `\n\n${o.reason}` : ""}\n\nIf you think this is a mistake, reply to this email or write to management@devmatesolutions.com.\n\nOrqad AI CRM`,
+    html: layout({
+      preheader: `We can't approve ${o.company} at the moment.`,
+      heading: `About your request, ${esc(f)}`,
+      body:
+        p(`Thanks for your interest in Orqad AI CRM. We're not able to approve <b style="color:${INK}">${esc(o.company)}</b> at the moment.`) +
+        (o.reason ? p(esc(o.reason).replace(/\n/g, "<br>")) : "") +
+        p("If you think this is a mistake, write to management@devmatesolutions.com."),
+    }),
+  };
+}
+
 export function workspaceApprovedEmail(o: { name: string; company: string; email: string; seats: number; accessUntil: Date | null; url: string }): Email {
   const f = firstName(o.name);
   return {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser, orgHasAccess } from "@/server/auth";
+import { companyPlan } from "@/server/packages";
 import { Logo } from "@/components/logo";
 import { formatPhone } from "@/lib/labels";
 import { logoutAction } from "@/app/(app)/actions";
@@ -14,9 +15,12 @@ export default async function PendingPage() {
   if (orgHasAccess(session.org) || session.user.isPlatformAdmin) redirect("/dashboard");
 
   const { org } = session;
+  const reason = org.status === "rejected" ? (await companyPlan(org.id))?.rejectReason : null;
   const expired = org.status === "active" && org.accessUntil && org.accessUntil <= new Date();
   const [title, body] =
-    org.status === "suspended"
+    org.status === "rejected"
+      ? ["We couldn't approve your request", `${reason ?? "We're not able to approve your workspace at the moment."} If you think this is a mistake, write to management@devmatesolutions.com.`]
+      : org.status === "suspended"
       ? ["Your access is paused", "Your Orqad AI CRM workspace is paused. Contact Devmate Solutions to turn it back on. Your data is safe."]
       : expired
         ? ["Your plan has ended", "Your Orqad AI CRM plan has ended. Renew with Devmate Solutions and your team can sign in again straight away. Your data is safe."]

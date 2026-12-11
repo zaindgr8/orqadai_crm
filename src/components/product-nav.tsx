@@ -116,11 +116,7 @@ export function ProductNav({
             <SectionTitle>Admin</SectionTitle>
             <NavLink href="/admin">
               <Icon name="shield" className="h-4 w-4 shrink-0" />
-              Companies
-            </NavLink>
-            <NavLink href="/engage/admin">
-              <Icon name="chat" className="h-4 w-4 shrink-0" />
-              Engage workspaces
+              Admin panel
             </NavLink>
           </div>
         )}

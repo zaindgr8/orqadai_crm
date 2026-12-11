@@ -2,90 +2,189 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { and, asc, eq } from "drizzle-orm";
 import { after } from "next/server";
 import { appUrl, sendEmail } from "@/server/email/send";
-import { workspaceApprovedEmail } from "@/server/email/templates";
+import { workspaceApprovedEmail, workspaceRejectedEmail } from "@/server/email/templates";
 import { z } from "zod";
 import { db, schema } from "@/server/db";
-import { requirePlatformAdmin } from "@/server/auth";
-import { LIVE_PRODUCTS, PRODUCTS, type ProductKey } from "@/server/products";
+import { orgHasAccess, requirePlatformAdmin } from "@/server/auth";
+import { LIVE_PRODUCTS, orgHasProduct } from "@/server/products";
+import { listPackages } from "@/server/packages";
+import { parseAccess } from "@/server/admin-access";
+import { ADMIN_WORKSPACE_COOKIE } from "@/engage/lib/auth/current";
+import type { ModuleKey } from "@/engage/lib/auth/modules";
+import { linkEngage, syncCompanyEngage } from "@/engage/lib/tenant/companies";
+import { getWorkspace } from "@/engage/lib/tenant/workspaces";
 
 export type AdminFormState = { error?: string; ok?: string } | undefined;
-
-const optionalInt = z
-  .string()
-  .trim()
-  .transform((v) => (v === "" ? null : Number(v.replace(/[,\s]/g, ""))))
-  .pipe(z.number().int().min(0).nullable());
-const optionalDate = z
-  .string()
-  .trim()
-  .transform((v) => (v === "" ? null : new Date(`${v}T23:59:59+04:00`)))
-  .refine((d) => d === null || !Number.isNaN(d.getTime()), "Enter a valid date");
 
 function slugify(name: string) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   return `${base || "company"}-${randomBytes(3).toString("hex")}`;
 }
 
-function oneYearFromNow() {
-  return new Date(Date.now() + 365 * 86_400_000);
+const done = (orgId: string) => {
+  revalidatePath("/admin", "layout");
+  revalidatePath(`/admin/${orgId}`);
+};
+
+async function ownerOf(orgId: string) {
+  const [owner] = await db
+    .select({ name: schema.users.name, email: schema.users.email })
+    .from(schema.users)
+    .where(and(eq(schema.users.orgId, orgId), eq(schema.users.role, "owner"), eq(schema.users.isActive, true)))
+    .orderBy(asc(schema.users.createdAt))
+    .limit(1);
+  return owner ?? null;
 }
 
-/** Approve a company: switch it on, default to one year of access if no end date is set. */
+/** Makes Engage match what the company may use. Returns what went wrong, if anything. */
+async function matchEngage(orgId: string, parts?: { modules: ModuleKey[]; autoListing: boolean }): Promise<string | null> {
+  const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId)).limit(1);
+  if (!org) return null;
+  try {
+    return await syncCompanyEngage({ org, owner: await ownerOf(orgId), on: orgHasAccess(org) && orgHasProduct(org, "engage"), ...parts });
+  } catch (e) {
+    console.error("[admin] engage", e);
+    return "Engage couldn't be reached. Save again in a minute.";
+  }
+}
+
+/** Switch a suspended company back on. */
 export async function approveOrgAction(orgId: string) {
   await requirePlatformAdmin();
-  const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId)).limit(1);
-  if (!org) return;
-  const accessUntil = org.accessUntil ?? oneYearFromNow();
   await db
     .update(schema.organizations)
-    .set({ status: "active", approvedAt: org.approvedAt ?? new Date(), accessUntil })
-    .where(eq(schema.organizations.id, orgId));
-  // First approval only: tell the owner they're live.
-  if (org.status === "pending") {
-    const [owner] = await db
-      .select({ name: schema.users.name, email: schema.users.email })
-      .from(schema.users)
-      .where(and(eq(schema.users.orgId, orgId), eq(schema.users.role, "owner"), eq(schema.users.isActive, true)))
-      .orderBy(asc(schema.users.createdAt))
-      .limit(1);
-    if (owner) {
-      const url = await appUrl();
-      after(() => sendEmail({ to: owner.email, ...workspaceApprovedEmail({ ...owner, company: org.name, seats: org.seats, accessUntil, url }) }));
-    }
-  }
-  revalidatePath("/admin");
-  revalidatePath(`/admin/${orgId}`);
+    .set({ status: "active" })
+    .where(and(eq(schema.organizations.id, orgId), eq(schema.organizations.status, "suspended")));
+  await matchEngage(orgId);
+  done(orgId);
 }
 
 export async function suspendOrgAction(orgId: string) {
   const session = await requirePlatformAdmin();
   if (orgId === session.org.id) return; // never lock yourself out
-  await db.update(schema.organizations).set({ status: "suspended" }).where(eq(schema.organizations.id, orgId));
-  revalidatePath("/admin");
-  revalidatePath(`/admin/${orgId}`);
+  await db
+    .update(schema.organizations)
+    .set({ status: "suspended" })
+    .where(and(eq(schema.organizations.id, orgId), eq(schema.organizations.status, "active")));
+  await matchEngage(orgId);
+  done(orgId);
 }
 
-const PlanForm = z.object({
-  name: z.string().trim().min(2, "Enter the company name").max(120),
-  seats: z.coerce.number().int().min(1, "At least 1 seat").max(5000),
-  accessUntil: optionalDate,
-  annualPrice: optionalInt,
-  adminNote: z.string().trim().max(2000).transform((v) => v || null),
-});
+/** Turn down a sign-up. It can still be approved later. */
+export async function rejectOrgAction(orgId: string, _: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  const session = await requirePlatformAdmin();
+  if (orgId === session.org.id) return { error: "You can't reject your own company." };
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 500) || null;
+  if (!(await listPackages())) return { error: "Rejecting needs the database update first." };
+  // Only while it's still waiting, so an approval in another tab wins.
+  const [org] = await db
+    .update(schema.organizations)
+    .set({ status: "rejected" })
+    .where(and(eq(schema.organizations.id, orgId), eq(schema.organizations.status, "pending")))
+    .returning({ name: schema.organizations.name });
+  if (!org) return { error: "This company isn't waiting for approval any more. Refresh the page." };
+  await db
+    .insert(schema.orgPlans)
+    .values({ orgId, rejectReason: reason })
+    .onConflictDoUpdate({ target: schema.orgPlans.orgId, set: { rejectReason: reason, updatedAt: new Date() } });
+  const owner = await ownerOf(orgId);
+  if (owner && fd.get("email") === "on") after(() => sendEmail({ to: owner.email, ...workspaceRejectedEmail({ name: owner.name, company: org.name, reason }) }));
+  done(orgId);
+  return { ok: "Rejected." };
+}
 
-export async function updateOrgPlanAction(orgId: string, _: AdminFormState, formData: FormData): Promise<AdminFormState> {
+/** What a company may use: products, seats and time. With intent=approve it's also switched on. */
+export async function saveAccessAction(orgId: string, _: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  const session = await requirePlatformAdmin();
+  const parsed = parseAccess(fd);
+  if ("error" in parsed) return parsed;
+  const { name, packageId, products, modules, autoListing, ...plan } = parsed.data;
+  if (!name) return { error: "Enter the company name" };
+  const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId)).limit(1);
+  if (!org) return { error: "This company isn't there any more." };
+  const approve = fd.get("intent") === "approve" && (org.status === "pending" || org.status === "rejected");
+  if (approve && plan.accessUntil && plan.accessUntil <= new Date()) return { error: "The end date has already passed." };
+  if (orgId === session.org.id && !products.includes("crm")) return { error: "Keep CRM on for your own company." };
+
+  // Products hidden for now keep their setting.
+  const hidden = org.products.filter((k) => !(LIVE_PRODUCTS as string[]).includes(k));
+  await db
+    .update(schema.organizations)
+    .set({ name, ...plan, products: [...products, ...hidden], ...(approve ? { status: "active" as const, approvedAt: org.approvedAt ?? new Date() } : {}) })
+    .where(eq(schema.organizations.id, orgId));
+  await savePackage(orgId, packageId, approve);
+
+  if (approve) {
+    const owner = await ownerOf(orgId);
+    if (owner) {
+      const url = await appUrl();
+      after(() => sendEmail({ to: owner.email, ...workspaceApprovedEmail({ ...owner, company: name, seats: plan.seats, accessUntil: plan.accessUntil, url }) }));
+    }
+  }
+  const problem = await matchEngage(orgId, fd.has("keepParts") ? undefined : { modules, autoListing });
+  done(orgId);
+  if (problem) return { error: `Saved, but: ${problem}` };
+  return { ok: approve ? `${name} is approved and switched on.` : "Saved." };
+}
+
+/** Remember which package a company is on. */
+async function savePackage(orgId: string, packageId: string | null, clearReason = false) {
+  const all = await listPackages();
+  if (!all) return; // migration 0020 hasn't run yet
+  const id = all.some((x) => x.id === packageId) ? packageId : null;
+  await db
+    .insert(schema.orgPlans)
+    .values({ orgId, packageId: id })
+    .onConflictDoUpdate({ target: schema.orgPlans.orgId, set: { packageId: id, updatedAt: new Date(), ...(clearReason ? { rejectReason: null } : {}) } });
+}
+
+/** Add or change a package. Companies already on it keep what they have. */
+export async function savePackageAction(id: string | null, _: AdminFormState, fd: FormData): Promise<AdminFormState> {
   await requirePlatformAdmin();
-  const parsed = PlanForm.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form" };
-  await db.update(schema.organizations).set(parsed.data).where(eq(schema.organizations.id, orgId));
-  revalidatePath("/admin");
-  revalidatePath(`/admin/${orgId}`);
+  const parsed = parseAccess(fd);
+  if ("error" in parsed) return parsed;
+  const months = String(fd.get("months") ?? "").trim();
+  const m = months === "" ? null : Number(months);
+  if (m !== null && (!Number.isInteger(m) || m < 1 || m > 120)) return { error: "Months must be 1 to 120, or empty for no end date." };
+  const d = parsed.data;
+  if (!d.name) return { error: "Name the package" };
+  const row = { name: d.name, products: d.products as string[], engageModules: d.modules as string[], autoListing: d.autoListing, seats: d.seats, months: m, annualPrice: d.annualPrice };
+  if (id) await db.update(schema.packages).set(row).where(eq(schema.packages.id, id));
+  else await db.insert(schema.packages).values(row);
+  revalidatePath("/admin", "layout");
   return { ok: "Saved." };
+}
+
+export async function deletePackageAction(id: string) {
+  await requirePlatformAdmin();
+  await db.delete(schema.packages).where(eq(schema.packages.id, id));
+  revalidatePath("/admin", "layout");
+}
+
+/** Work inside a company's Engage, as its owner. */
+export async function openEngageAction(workspaceId: string) {
+  await requirePlatformAdmin();
+  if (!(await getWorkspace(workspaceId))) return;
+  (await cookies()).set(ADMIN_WORKSPACE_COOKIE, workspaceId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 8 });
+  redirect("/engage");
+}
+
+/** Give an Engage account from before the CRM to a company. */
+export async function linkEngageAction(workspaceId: string, _: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  await requirePlatformAdmin();
+  const orgId = String(fd.get("orgId") ?? "");
+  const [org] = z.uuid().safeParse(orgId).success ? await db.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.id, orgId)).limit(1) : [];
+  if (!org) return { error: "Pick a company." };
+  const error = await linkEngage(workspaceId, org.id);
+  if (error) return { error };
+  done(org.id);
+  return { ok: "Linked." };
 }
 
 const NewCompanyForm = z.object({
@@ -93,10 +192,6 @@ const NewCompanyForm = z.object({
   ownerName: z.string().trim().min(2, "Enter the owner's name").max(120),
   email: z.email("Enter a valid email").trim().toLowerCase(),
   password: z.string().min(8, "Temporary password must be at least 8 characters").max(200),
-  seats: z.coerce.number().int().min(1).max(5000),
-  accessUntil: optionalDate,
-  annualPrice: optionalInt,
-  adminNote: z.string().trim().max(2000).transform((v) => v || null),
 });
 
 /** Create an active company and its owner login in one go (client already paid). */
@@ -104,7 +199,10 @@ export async function createCompanyAction(_: AdminFormState, formData: FormData)
   await requirePlatformAdmin();
   const parsed = NewCompanyForm.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form" };
+  const access = parseAccess(formData);
+  if ("error" in access) return access;
   const d = parsed.data;
+  const { packageId, products, modules, autoListing, seats, accessUntil, annualPrice, adminNote } = access.data;
 
   const [taken] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, d.email)).limit(1);
   if (taken) return { error: "This email already has a Orqad AI CRM account." };
@@ -119,10 +217,11 @@ export async function createCompanyAction(_: AdminFormState, formData: FormData)
         apiKey: `pm_live_${randomBytes(24).toString("hex")}`,
         status: "active",
         approvedAt: new Date(),
-        seats: d.seats,
-        accessUntil: d.accessUntil ?? oneYearFromNow(),
-        annualPrice: d.annualPrice,
-        adminNote: d.adminNote,
+        products,
+        seats,
+        accessUntil,
+        annualPrice,
+        adminNote,
       })
       .returning({ id: schema.organizations.id });
     await tx.insert(schema.users).values({
@@ -135,8 +234,10 @@ export async function createCompanyAction(_: AdminFormState, formData: FormData)
     });
     return org.id;
   });
+  await savePackage(orgId, packageId);
+  const problem = await matchEngage(orgId, { modules, autoListing });
   revalidatePath("/admin");
-  redirect(`/admin/${orgId}?created=1`);
+  redirect(`/admin/${orgId}?created=${problem ? "engage" : "1"}`);
 }
 
 const AddUserForm = z.object({
@@ -188,19 +289,6 @@ export async function resetPasswordAction(orgId: string, userId: string, _: Admi
     .set({ passwordHash: await bcrypt.hash(parsed.data.password, 12) })
     .where(and(eq(schema.users.id, userId), eq(schema.users.orgId, orgId)));
   return { ok: "Password changed." };
-}
-
-/** Switch one Orqad AI product (CRM, Engage) on or off for a company. */
-export async function setOrgProductAction(orgId: string, product: string, on: boolean) {
-  await requirePlatformAdmin();
-  if (!LIVE_PRODUCTS.includes(product as ProductKey)) return;
-  const [org] = await db.select({ products: schema.organizations.products }).from(schema.organizations).where(eq(schema.organizations.id, orgId)).limit(1);
-  if (!org) return;
-  // All products, so one that is hidden for now keeps its setting.
-  const next = (Object.keys(PRODUCTS) as ProductKey[]).filter((p) => (p === product ? on : org.products.includes(p)));
-  await db.update(schema.organizations).set({ products: next }).where(eq(schema.organizations.id, orgId));
-  revalidatePath("/admin");
-  revalidatePath(`/admin/${orgId}`);
 }
 
 /** The most a company may spend on SEO data (DataForSEO) each month, in US dollars. */
