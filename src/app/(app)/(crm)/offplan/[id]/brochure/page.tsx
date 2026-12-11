@@ -8,6 +8,8 @@ import { leadScope } from "@/server/leads/access";
 import { areaName, getReellyKey, projectGallery, ReellyError, reellyProject, type ReellyProjectDetail } from "@/server/reelly";
 import { SECTIONS } from "@/server/brochure";
 import { getBrand } from "@/server/brand";
+import { getMarket } from "@/server/market";
+import { projectMarket } from "@/app/b/[token]/project-market";
 import { canManage } from "@/server/auth";
 import { formatPhone, timeAgo } from "@/lib/labels";
 import { BrochureBuilder } from "./builder";
@@ -50,7 +52,7 @@ export default async function BrochureBuilderPage({ params }: PageProps<"/offpla
     .orderBy(desc(B.createdAt))
     .limit(20);
 
-  const brand = await getBrand(session.org.id, session.user.id);
+  const [brand, market] = await Promise.all([getBrand(session.org.id, session.user.id), getMarket()]);
   // Only offer sections this project has data for.
   const has: Record<string, boolean> = {
     h: true,
@@ -62,6 +64,7 @@ export default async function BrochureBuilderPage({ params }: PageProps<"/offpla
     k: true,
     p: (p.payment_plans?.length ?? 0) > 0,
     u: (p.typical_units?.length ?? 0) > 0,
+    v: !!projectMarket(p, market),
     l: !!(p.location?.latitude && p.location?.longitude),
     a: !!(p.overview || p.short_description),
   };

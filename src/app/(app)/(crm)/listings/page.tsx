@@ -7,6 +7,9 @@ import { requireUser } from "@/server/auth";
 import { formatMoney, LISTING_STATUS_LABELS, LISTING_STATUS_STYLES } from "@/lib/labels";
 import { PageHeader } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { CHECK_STYLE, checkLabel } from "@/components/market-check";
+import { checkPrice } from "@/lib/market";
+import { getMarket } from "@/server/market";
 
 export const metadata: Metadata = { title: "Listings" };
 
@@ -20,7 +23,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
   const purpose = sp.purpose === "sale" || sp.purpose === "rent" ? sp.purpose : null;
   const Li = schema.listings;
 
-  const [rows, counts] = await Promise.all([
+  const [rows, counts, market] = await Promise.all([
     db
       .select({ listing: Li, agent: schema.users.name })
       .from(Li)
@@ -36,6 +39,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
       .orderBy(desc(Li.updatedAt))
       .limit(200),
     db.select({ status: Li.status, n: sql<number>`count(*)`.mapWith(Number) }).from(Li).where(eq(Li.orgId, session.org.id)).groupBy(Li.status),
+    getMarket(),
   ]);
   const n = (s: schema.ListingStatus) => counts.find((c) => c.status === s)?.n ?? 0;
   const total = counts.filter((c) => c.status !== "archived").reduce((a, c) => a + c.n, 0);
@@ -73,7 +77,9 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map(({ listing: l, agent }) => (
+          {rows.map(({ listing: l, agent }) => {
+            const check = l.status === "sold" || l.status === "rented" ? null : checkPrice(market, l);
+            return (
             <Link key={l.id} href={`/listings/${l.id}`} className="card group flex flex-col p-5 transition hover:border-brand">
               <div className="flex items-start justify-between gap-2">
                 <span className="text-xs font-medium text-slate-400">{l.ref} · For {l.purpose}</span>
@@ -82,6 +88,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
               <h3 className="mt-2 line-clamp-2 font-bold group-hover:text-brand">{l.title}</h3>
               <p className="mt-1 text-sm text-slate-500">{[l.building, l.area].filter(Boolean).join(", ") || "No location yet"}</p>
               <p className="mt-3 font-display text-xl font-bold">{l.price ? formatMoney(l.price) : "Price on request"}{l.purpose === "rent" && l.price ? <span className="text-sm font-normal text-slate-500"> / year</span> : null}</p>
+              {check?.ok && <p className="mt-2"><span title={`Compared with registered ${check.basis === "rent" ? "rents" : "sales"} in ${check.community} (Dubai Land Department records, via Data Dubai)`} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CHECK_STYLE[check.verdict]}`}>{checkLabel(check)}</span></p>}
               <div className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-4 text-xs text-slate-500">
                 {l.bedrooms != null && <span>{l.bedrooms === 0 ? "Studio" : `${l.bedrooms} bed`}</span>}
                 {l.sizeSqft && <span>{l.sizeSqft.toLocaleString()} sq ft</span>}
@@ -90,7 +97,8 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
               </div>
               {l.status === "live" && !l.permitNumber && <p className="mt-2 rounded bg-coral-soft px-2 py-1 text-[11px] text-coral-dark">Live without a Trakheesi permit number</p>}
             </Link>
-          ))}
+            );
+          })}
         </div>
       )}
     </>

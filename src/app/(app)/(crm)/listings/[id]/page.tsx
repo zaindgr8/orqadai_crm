@@ -8,6 +8,9 @@ import { leadScope } from "@/server/leads/access";
 import { formatBudget, formatMoney, LISTING_STATUS_LABELS, LISTING_STATUS_STYLES, SOURCE_LABELS, timeAgo } from "@/lib/labels";
 import { ScoreBadge, StatusBadge } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { MarketCheckCard } from "@/components/market-check";
+import { checkPrice } from "@/lib/market";
+import { getMarket } from "@/server/market";
 import { setListingStatusAction } from "@/app/(app)/inventory-actions";
 
 export const metadata: Metadata = { title: "Listing" };
@@ -30,7 +33,7 @@ export default async function ListingPage({ params }: PageProps<"/listings/[id]"
   // Matching: open leads who want this kind of property, in this area, with enough budget.
   const L = schema.leads;
   const wants = l.purpose === "sale" ? (["buy"] as const) : (["rent"] as const);
-  const matches = await db
+  const matchQuery = db
     .select()
     .from(L)
     .where(
@@ -46,6 +49,7 @@ export default async function ListingPage({ params }: PageProps<"/listings/[id]"
     )
     .orderBy(desc(L.score))
     .limit(10);
+  const [matches, market] = await Promise.all([matchQuery, getMarket()]);
 
   const share = [
     `*${l.title}*`,
@@ -105,6 +109,8 @@ export default async function ListingPage({ params }: PageProps<"/listings/[id]"
             </dl>
             {l.description && <p className="mt-5 whitespace-pre-wrap border-t border-line pt-4 text-sm text-slate-700">{l.description}</p>}
           </section>
+
+          <MarketCheckCard check={checkPrice(market, l)} through={market.through} size={l.sizeSqft} />
 
           <section className="card p-5">
             <h2 className="font-bold">Leads that match</h2>

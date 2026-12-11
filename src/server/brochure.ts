@@ -16,6 +16,7 @@ export const SECTIONS = {
   g: "Photo gallery",
   m: "Amenities",
   u: "Prices and floor plans",
+  v: "Prices compared with the area",
   p: "Payment plan",
   l: "Location and nearby",
   n: "Masterplan",

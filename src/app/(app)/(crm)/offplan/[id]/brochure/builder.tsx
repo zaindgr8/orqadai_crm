@@ -9,7 +9,7 @@ import { askAiTask } from "@/lib/ai-request";
 import { ImageUpload } from "@/app/(app)/settings/brand-form";
 import { brochureTokenAction, shareBrochureAction } from "../../brochure-actions";
 
-type Section = { key: "k" | "h" | "a" | "g" | "m" | "u" | "p" | "l" | "n" | "d" | "y"; label: string };
+type Section = { key: "k" | "h" | "a" | "g" | "m" | "u" | "v" | "p" | "l" | "n" | "d" | "y"; label: string };
 type Lead = { id: string; name: string; phone: string };
 type Me = { name: string; phone: string; email: string };
 
@@ -39,7 +39,7 @@ export function BrochureBuilder({
   const [headline, setHeadline] = useState("");
   const [note, setNote] = useState("");
   const [currency, setCurrency] = useState<"AED" | "USD">(defaults.currency);
-  const [picked, setPicked] = useState<string[]>(sections.map((s) => s.key));
+  const [picked, setPicked] = useState<string[]>(sections.map((s) => s.key).filter((k) => k !== "v"));
   const [cover, setCover] = useState(0);
   const [design, setDesign] = useState<BrochureDesign>(brand.design);
   const [accent, setAccent] = useState<string | null>(brand.accent);
@@ -284,6 +284,7 @@ export function BrochureBuilder({
               <label key={s.key} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={picked.includes(s.key)} onChange={() => toggle(s.key)} className="h-4 w-4 accent-brand" />
                 {s.label}
+                {s.key === "v" && <span className="text-xs text-slate-500">(check the preview before sending)</span>}
               </label>
             ))}
           </div>

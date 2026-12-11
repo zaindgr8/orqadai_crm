@@ -4,6 +4,8 @@ import type { Brand, LogoTone } from "@/server/brand";
 import { areaName, bedsLabel, handoverLabel, handoverYear, paymentSplit, projectGallery, regionName, type ReellyDeveloper, type ReellyProjectDetail } from "@/server/reelly";
 import { photoUrl } from "@/lib/photo";
 import { DESIGNS, isDesign, isHex, onColor } from "@/lib/brochure-design";
+import { bedsName, type Market } from "@/lib/market";
+import { projectMarket } from "./project-market";
 import { brochureMoney, fullMoney } from "./money";
 
 /* eslint-disable @next/next/no-img-element -- photos come straight from the catalogue's own CDN */
@@ -17,9 +19,10 @@ type Props = {
   developer: ReellyDeveloper | null;
   developerTone: LogoTone;
   qr: string | null;
+  market?: Market | null;
 };
 
-export function BrochureView({ b, p, org, brn, brand, developer, developerTone, qr }: Props) {
+export function BrochureView({ b, p, org, brn, brand, developer, developerTone, qr, market }: Props) {
   const design = isDesign(b.d) ? b.d : "classic";
   const theme = DESIGNS[design];
   const accent = isHex(b.a) ? b.a : theme.accent;
@@ -191,6 +194,22 @@ export function BrochureView({ b, p, org, brn, brand, developer, developerTone, 
         </div>
       )),
     );
+  }
+
+  const compared = show("v") && market ? projectMarket(p, market) : null;
+  if (compared && market) {
+    const through = new Date(`${market.through}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    add("market", "The area's prices", (
+      <div className="bx-col mid h-full">
+        <div><p className="bx-eye">Prices in {compared.community}</p><h2 className="bx-h mt-2">How it compares with the area</h2></div>
+        <table className="bx-table mt-2">
+          <thead><tr><th>Home</th><th>{p.name}, from</th><th>Here, per sq ft</th><th>Area, per sq ft</th><th>Area rent, per year</th></tr></thead>
+          <tbody>{compared.lines.slice(0, 6).map((x) => <tr key={x.beds}><td><b>{bedsName(x.beds)}</b></td><td>{money(x.from)}</td><td>{fullMoney(x.psf, b.c)}</td><td>{fullMoney(x.typicalPsf, b.c)}</td><td>{x.rent ? fullMoney(x.rent, b.c) : "—"}</td></tr>)}</tbody>
+        </table>
+        <p className="bx-small bx-mute">Area figures are the middle price of sales, and of rents including renewals, registered over 12 months, with records to {through}. They cover new and older homes together. A guide only: not a valuation, or a promise of rent or future prices.</p>
+        <p className="bx-small bx-mute">Source: <a href="https://datadubai.ae">Data Dubai (datadubai.ae)</a>, based on Dubai Land Department open data, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="/market-data">Full credit and method</a></p>
+      </div>
+    ));
   }
 
   const plan = p.payment_plans?.[0];

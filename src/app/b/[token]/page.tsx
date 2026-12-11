@@ -16,6 +16,7 @@ import {
   reellyProject,
 } from "@/server/reelly";
 import { getBrand, remoteLogoTone } from "@/server/brand";
+import { getMarket } from "@/server/market";
 import QRCode from "qrcode";
 import { BrochureView } from "./brochure-view";
 import { brochureMoney as money } from "./money";
@@ -80,10 +81,11 @@ export default async function BrochurePage({ params, searchParams }: PageProps<"
 
   const digits = b.ph?.replace(/\D/g, "");
   const wa = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${b.n.split(" ")[0]}, I saw the brochure for ${p.name} and would like to know more.`)}` : null;
-  const [brand, developer, qr] = await Promise.all([
+  const [brand, developer, qr, market] = await Promise.all([
     getBrand(org.id, user.id),
     reellyDeveloper(data.key, p.developer),
     wa ? QRCode.toString(wa, { type: "svg", margin: 2 }) : null,
+    b.s.includes("v") ? getMarket() : null,
   ]);
   const developerTone = developer?.logo ? await remoteLogoTone(developer.logo) : null;
 
@@ -95,7 +97,7 @@ export default async function BrochurePage({ params, searchParams }: PageProps<"
           <PrintButton auto={sp.print === "1"} />
         </div>
       )}
-      <BrochureView b={b} p={p} org={org.name} brn={user.brokerCardNo} brand={brand} developer={developer} developerTone={developerTone} qr={qr} />
+      <BrochureView b={b} p={p} org={org.name} brn={user.brokerCardNo} brand={brand} developer={developer} developerTone={developerTone} qr={qr} market={market} />
       {!preview && wa && (
         <div className="bx-noprint sticky inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 p-3 backdrop-blur sm:hidden">
           <a href={wa} target="_blank" rel="noreferrer" className="btn h-11 w-full bg-[#1f9d55] text-white">WhatsApp {b.n.split(" ")[0]}</a>
