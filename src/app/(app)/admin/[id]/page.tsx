@@ -7,7 +7,7 @@ import { requirePlatformAdmin } from "@/server/auth";
 import { formatMoney, formatPhone, timeAgo } from "@/lib/labels";
 import { Initials } from "@/components/ui";
 import { approveOrgAction, setOrgProductAction, suspendOrgAction, toggleUserActiveAction } from "../actions";
-import { PRODUCTS, type ProductKey } from "@/server/products";
+import { orgHasProduct, PRODUCTS, type ProductKey } from "@/server/products";
 import { AddUserForm, PlanForm, ResetPasswordForm, SeoLimitForm } from "../forms";
 import { AiKeyForm } from "../../settings/ai-key-form";
 import { companyAi } from "@/server/ai/agent";
@@ -96,7 +96,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
           <h2 className="text-lg font-bold">Products</h2>
           <p className="mt-1 text-sm text-slate">Which parts of Orqad AI this company can use. People switch between them at the top of the sidebar.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {(Object.keys(PRODUCTS) as ProductKey[]).map((k) => {
+            {(Object.keys(PRODUCTS) as ProductKey[]).filter((k) => !("hidden" in PRODUCTS[k])).map((k) => {
               const p = PRODUCTS[k];
               const soon = "soon" in p;
               const on = org.products.includes(k);
@@ -117,7 +117,7 @@ export default async function AdminCompanyPage({ params, searchParams }: PagePro
               );
             })}
           </div>
-          {(org.products.includes("seo")) && (
+          {orgHasProduct(org, "seo") && (
             <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
               <div>
                 <p className="font-semibold">SEO data allowance</p>

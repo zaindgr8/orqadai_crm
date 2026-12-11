@@ -11,7 +11,7 @@ import { workspaceApprovedEmail } from "@/server/email/templates";
 import { z } from "zod";
 import { db, schema } from "@/server/db";
 import { requirePlatformAdmin } from "@/server/auth";
-import { LIVE_PRODUCTS, type ProductKey } from "@/server/products";
+import { LIVE_PRODUCTS, PRODUCTS, type ProductKey } from "@/server/products";
 
 export type AdminFormState = { error?: string; ok?: string } | undefined;
 
@@ -196,7 +196,8 @@ export async function setOrgProductAction(orgId: string, product: string, on: bo
   if (!LIVE_PRODUCTS.includes(product as ProductKey)) return;
   const [org] = await db.select({ products: schema.organizations.products }).from(schema.organizations).where(eq(schema.organizations.id, orgId)).limit(1);
   if (!org) return;
-  const next = LIVE_PRODUCTS.filter((p) => (p === product ? on : org.products.includes(p)));
+  // All products, so one that is hidden for now keeps its setting.
+  const next = (Object.keys(PRODUCTS) as ProductKey[]).filter((p) => (p === product ? on : org.products.includes(p)));
   await db.update(schema.organizations).set({ products: next }).where(eq(schema.organizations.id, orgId));
   revalidatePath("/admin");
   revalidatePath(`/admin/${orgId}`);
