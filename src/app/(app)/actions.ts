@@ -9,6 +9,7 @@ import { GIVEN_LEVELS, leads } from "@/lib/team";
 import { db, schema } from "@/server/db";
 import { canManage, destroySession, requireUser } from "@/server/auth";
 import { getAccessibleLead } from "@/server/leads/access";
+import { assignLeads, changeStatus } from "@/server/leads/changes";
 import { ingestLead } from "@/server/leads/core";
 
 const optionalText = z
@@ -69,27 +70,7 @@ export async function updateLeadStatusAction(leadId: string, formData: FormData)
   const status = z.enum(schema.leadStatusEnum.enumValues).parse(formData.get("status"));
   const lostReason =
     status === "lost" ? (z.enum(schema.lostReasonEnum.enumValues).safeParse(formData.get("lostReason")).data ?? "other") : null;
-  if (status === lead.status && lostReason === lead.lostReason) return;
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(schema.leads)
-      .set({
-        status,
-        lostReason,
-        updatedAt: new Date(),
-        lastActivityAt: new Date(),
-        firstResponseAt: lead.firstResponseAt ?? (status !== "new" ? new Date() : null),
-      })
-      .where(eq(schema.leads.id, lead.id));
-    await tx.insert(schema.activities).values({
-      orgId: session.org.id,
-      leadId: lead.id,
-      userId: session.user.id,
-      type: "status_change",
-      meta: { from: lead.status, to: status, ...(lostReason ? { lostReason } : {}) },
-    });
-  });
+  await changeStatus(session, [lead.id], status, lostReason);
   revalidatePath(`/leads/${leadId}`);
 }
 
@@ -156,36 +137,7 @@ export async function reassignLeadAction(leadId: string, formData: FormData) {
   const lead = await getAccessibleLead(session, leadId);
   if (!lead) return;
   const toUserId = z.uuid().parse(formData.get("assignedToId"));
-  const [agent] = await db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(and(eq(schema.users.id, toUserId), eq(schema.users.orgId, session.org.id)))
-    .limit(1);
-  if (!agent || !canSee(session, agent.id) || agent.id === lead.assignedToId) return;
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(schema.leads)
-      .set({ assignedToId: agent.id, assignedAt: new Date(), pooledAt: null, updatedAt: new Date() })
-      .where(eq(schema.leads.id, lead.id));
-    await tx.insert(schema.activities).values({
-      orgId: session.org.id,
-      leadId: lead.id,
-      userId: session.user.id,
-      type: "assignment",
-      meta: { fromUserId: lead.assignedToId, toUserId: agent.id, auto: false },
-    });
-    if (agent.id !== session.user.id) {
-      await tx.insert(schema.notifications).values({
-        orgId: session.org.id,
-        userId: agent.id,
-        type: "assigned",
-        leadId: lead.id,
-        title: `${session.user.name} assigned you ${lead.name}`,
-        body: lead.area ? `Looking in ${lead.area}` : null,
-      });
-    }
-  });
+  await assignLeads(session, [lead.id], toUserId);
   revalidatePath(`/leads/${leadId}`);
 }
 

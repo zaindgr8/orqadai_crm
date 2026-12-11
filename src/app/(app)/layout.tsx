@@ -13,6 +13,7 @@ import { Icon } from "@/components/icons";
 import { logoutAction } from "./actions";
 import { AssistantLauncher } from "@/components/assistant/launcher";
 import { runRotation } from "@/server/leads/rotation";
+import { CommandMenu } from "@/components/command-menu";
 import { ProductNav, type CrmSection } from "@/components/product-nav";
 import { LIVE_PRODUCTS, orgHasProduct, orgProducts, PRODUCTS } from "@/server/products";
 import { engageAccess } from "@/engage/lib/auth/current";
@@ -129,6 +130,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
           )}
         </div>
+        <CommandMenu
+          crm={orgHasProduct(org, "crm") || user.isPlatformAdmin}
+          pages={[
+            ...(orgHasProduct(org, "crm") || user.isPlatformAdmin ? NAV_SECTIONS.flatMap((s) => [...s.items]) : [{ href: "/settings", label: "Settings", icon: "settings" as const }]),
+            ...(hasEngage ? [{ href: "/engage", label: "Engage", icon: "chat" as const }, { href: "/whatsapp", label: "WhatsApp inbox", icon: "chat" as const }, { href: "/calls", label: "AI calls", icon: "phone" as const }] : []),
+          ]}
+        />
         <ProductNav
           products={products}
           crm={orgHasProduct(org, "crm") || user.isPlatformAdmin ? (NAV_SECTIONS as unknown as CrmSection[]) : null}

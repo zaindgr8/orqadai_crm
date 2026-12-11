@@ -781,6 +781,26 @@ export const teamMembers = pgTable(
   (t) => [index("team_members_org_idx").on(t.orgId)],
 );
 
+/** A named set of filters on the leads page, for one person or shared with the company. */
+export const savedViews = pgTable(
+  "saved_views",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The page's address after the "?". */
+    query: text("query").notNull().default(""),
+    shared: boolean("shared").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("saved_views_org_idx").on(t.orgId, t.userId)],
+);
+
 /** How the company's brochures look. */
 export const brandSettings = pgTable("brand_settings", {
   orgId: uuid("org_id")

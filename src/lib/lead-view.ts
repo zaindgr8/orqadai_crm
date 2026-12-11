@@ -1,0 +1,65 @@
+/** What the leads page is showing, as it appears in the address bar. Shared by the page, saved views and the export. */
+import { SOURCE_LABELS, STATUS_LABELS } from "./labels.ts";
+import type { LeadSource, LeadStatus } from "@/server/db/schema";
+
+/** Ready-made views every company has. */
+export const QUICK_VIEWS = {
+  all: "All leads",
+  uncalled: "Not called yet",
+  hot: "Hot",
+  quiet: "No activity in 3 days",
+  closing: "Close to closing",
+  unassigned: "Unassigned",
+} as const;
+export type QuickView = keyof typeof QUICK_VIEWS;
+
+export const SORTS = { activity: "Last activity", created: "Newest", score: "Score", budget: "Budget", name: "Name" } as const;
+export type SortKey = keyof typeof SORTS;
+
+export type LeadQuery = {
+  q: string;
+  view: QuickView;
+  status: LeadStatus | "";
+  source: LeadSource | "";
+  agent: string;
+  sort: SortKey;
+  dir: "asc" | "desc";
+  layout: "table" | "board";
+  page: number;
+};
+
+export const DEFAULT_QUERY: LeadQuery = { q: "", view: "all", status: "", source: "", agent: "", sort: "activity", dir: "desc", layout: "table", page: 1 };
+
+const pick = <T extends string>(allowed: object, v: unknown, otherwise: T): T => (typeof v === "string" && Object.hasOwn(allowed, v) ? (v as T) : otherwise);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseLeadQuery(sp: Record<string, string | string[] | undefined>): LeadQuery {
+  const page = Number(sp.page);
+  const sort = pick<SortKey>(SORTS, sp.sort, "activity");
+  return {
+    q: typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "",
+    view: pick<QuickView>(QUICK_VIEWS, sp.view, "all"),
+    status: pick<LeadStatus | "">(STATUS_LABELS, sp.status, ""),
+    source: pick<LeadSource | "">(SOURCE_LABELS, sp.source, ""),
+    agent: typeof sp.agent === "string" && UUID.test(sp.agent) ? sp.agent : "",
+    sort,
+    dir: sp.dir === "asc" || sp.dir === "desc" ? sp.dir : sort === "name" ? "asc" : "desc",
+    layout: sp.layout === "board" ? "board" : "table",
+    page: Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1,
+  };
+}
+
+/** Only what differs from the plain page, so addresses stay short. Changing anything starts at page 1. */
+export function leadParams(query: LeadQuery, change: Partial<LeadQuery> = {}): string {
+  const next = { ...query, page: 1, ...change };
+  const out = new URLSearchParams();
+  for (const key of Object.keys(DEFAULT_QUERY) as (keyof LeadQuery)[]) {
+    if (key === "dir" ? next.dir !== (next.sort === "name" ? "asc" : "desc") : next[key] !== DEFAULT_QUERY[key]) out.set(key, String(next[key]));
+  }
+  return out.toString();
+}
+
+export const leadHref = (query: LeadQuery, change: Partial<LeadQuery> = {}) => {
+  const p = leadParams(query, change);
+  return p ? `/leads?${p}` : "/leads";
+};

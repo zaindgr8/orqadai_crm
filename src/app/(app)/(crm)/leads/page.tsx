@@ -1,83 +1,100 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { inTeam } from "@/server/team";
 import { db, schema } from "@/server/db";
 import { canManage, requireUser } from "@/server/auth";
-import { leadScope } from "@/server/leads/access";
+import { leadOrder, leadWhere, savedViews } from "@/server/leads/list";
+import { findDuplicates } from "@/server/leads/merge";
 import { poolCount } from "@/server/leads/rotation";
-import { formatBudget, formatPhone, SOURCE_GROUPS,
-  SOURCE_LABELS, STATUS_LABELS, timeAgo } from "@/lib/labels";
-import { Initials, PageHeader, ScoreBadge, StatusBadge } from "@/components/ui";
+import { formatBudget, formatPhone, SOURCE_GROUPS, SOURCE_LABELS, STATUS_LABELS, timeAgo } from "@/lib/labels";
+import { DEFAULT_QUERY, leadHref, leadParams, parseLeadQuery } from "@/lib/lead-view";
+import { PageHeader } from "@/components/ui";
+import { LeadBoard } from "./lead-board";
+import { LeadTable } from "./lead-table";
+import { ViewBar } from "./view-bar";
 
 export const metadata: Metadata = { title: "Leads" };
 
-function pick<T extends readonly string[]>(values: T, v: unknown): T[number] | undefined {
-  return typeof v === "string" && (values as readonly string[]).includes(v) ? (v as T[number]) : undefined;
-}
+const PER_PAGE = 50;
+/** Newest cards shown in each column of the board. */
+const PER_COLUMN = 30;
 
 export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const session = await requireUser();
-  const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const status = pick(schema.leadStatusEnum.enumValues, sp.status);
-  const source = pick(schema.leadSourceEnum.enumValues, sp.source);
-  const agent = typeof sp.agent === "string" && sp.agent ? sp.agent : undefined;
+  const query = parseLeadQuery(await searchParams);
+  const board = query.layout === "board";
   const manager = canManage(session.user.role);
+  const L = schema.leads;
+  const where = leadWhere(session, query);
 
-  const filters: SQL[] = [leadScope(session)];
-  if (status) filters.push(eq(schema.leads.status, status));
-  if (source) filters.push(eq(schema.leads.source, source));
-  if (agent && manager) filters.push(eq(schema.leads.assignedToId, agent));
-  if (q) {
-    const like = `%${q}%`;
-    const digits = q.replace(/\D/g, "");
-    filters.push(
-      or(
-        ilike(schema.leads.name, like),
-        ilike(schema.leads.email, like),
-        ilike(schema.leads.area, like),
-        ...(digits.length >= 3 ? [ilike(schema.leads.phone, `%${digits}%`)] : []),
-      )!,
-    );
-  }
+  // Each column's newest cards: numbered within their stage, in the order the page is sorted.
+  const place = sql<number>`row_number() over (partition by ${L.status} order by ${sql.join(leadOrder(query), sql`, `)})`;
+  const ranked = board ? db.select({ id: sql<string>`${L.id}`.as("ranked_id"), place: place.as("place") }).from(L).where(where).as("ranked") : null;
 
-  const [rows, agents] = await Promise.all([
-    db
-      .select({ lead: schema.leads, agentName: schema.users.name })
-      .from(schema.leads)
-      .leftJoin(schema.users, eq(schema.users.id, schema.leads.assignedToId))
-      .where(and(...filters))
-      .orderBy(desc(schema.leads.lastActivityAt))
-      .limit(200),
+  const [rows, stages, agents, views, pooled, duplicates] = await Promise.all([
+    ranked
+      ? db.select({ lead: L, agentName: schema.users.name }).from(L).innerJoin(ranked, sql`${ranked.id} = ${L.id}`).leftJoin(schema.users, eq(schema.users.id, L.assignedToId)).where(sql`${ranked.place} <= ${PER_COLUMN}`).orderBy(...leadOrder(query))
+      : db.select({ lead: L, agentName: schema.users.name }).from(L).leftJoin(schema.users, eq(schema.users.id, L.assignedToId)).where(where).orderBy(...leadOrder(query)).limit(PER_PAGE).offset((query.page - 1) * PER_PAGE),
+    db.select({ status: L.status, n: count(), value: sql<number>`coalesce(sum(coalesce(${L.budgetMax}, ${L.budgetMin})) filter (where ${L.purpose} = 'buy'), 0)`.mapWith(Number) }).from(L).where(where).groupBy(L.status),
     manager
-      ? db
-          .select({ id: schema.users.id, name: schema.users.name })
-          .from(schema.users)
-          .where(and(eq(schema.users.orgId, session.org.id), inTeam(session, schema.users.id)))
-          .orderBy(schema.users.name)
-      : Promise.resolve([]),
+      ? db.select({ id: schema.users.id, name: schema.users.name, isActive: schema.users.isActive }).from(schema.users).where(and(eq(schema.users.orgId, session.org.id), inTeam(session, schema.users.id))).orderBy(schema.users.name)
+      : [],
+    savedViews(session),
+    poolCount(db, session.org.id),
+    manager ? findDuplicates(session).then((g) => g.length) : 0,
   ]);
+  const total = stages.reduce((a, s) => a + s.n, 0);
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const statuses = schema.leadStatusEnum.enumValues.filter((s) => !query.status || s === query.status);
+  const currency = session.org.currency;
 
-  const pooled = await poolCount(db, session.org.id);
+  const show = rows.map(({ lead: l, agentName }) => ({
+    id: l.id,
+    name: l.name,
+    phone: formatPhone(l.phone),
+    wants: [l.bedrooms != null ? `${l.bedrooms}BR` : null, l.propertyType, l.area].filter(Boolean).join(" · ") || "—",
+    budget: formatBudget(l.budgetMin, l.budgetMax, currency),
+    source: SOURCE_LABELS[l.source],
+    status: l.status,
+    score: l.score,
+    agent: agentName,
+    ago: timeAgo(l.lastActivityAt),
+  }));
 
   return (
     <>
       <PageHeader
         title="Leads"
-        subtitle={`${rows.length} ${rows.length === 1 ? "lead" : "leads"}${rows.length === 200 ? " (showing latest 200)" : ""}`}
-        actions={<div className="flex gap-2"><Link href="/leads/pool" className="btn-secondary">Lead pool{pooled > 0 && <span className="pill ml-1 bg-coral text-ink">{pooled}</span>}</Link><Link href="/leads/import" className="btn-secondary">Import</Link><Link href="/leads/new" className="btn-primary">Add lead</Link></div>}
+        subtitle={`${total.toLocaleString("en")} ${total === 1 ? "lead" : "leads"}`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <div className="flex rounded-lg border border-line bg-white p-1 text-sm" role="group" aria-label="Show as">
+              {(["table", "board"] as const).map((v) => (
+                <Link key={v} href={leadHref(query, { layout: v })} aria-current={query.layout === v ? "true" : undefined} className={`rounded-md px-3 py-1 capitalize ${query.layout === v ? "bg-ink text-white" : "text-slate-600 hover:bg-canvas"}`}>{v}</Link>
+              ))}
+            </div>
+            {duplicates > 0 && <Link href="/leads/duplicates" className="btn-secondary">Duplicates<span className="pill ml-1 bg-coral text-ink">{duplicates}</span></Link>}
+            <Link href="/leads/pool" className="btn-secondary">Lead pool{pooled > 0 && <span className="pill ml-1 bg-coral text-ink">{pooled}</span>}</Link>
+            {manager && <a href={`/api/leads/export?${leadParams(query)}`} className="btn-secondary">Export</a>}
+            <Link href="/leads/import" className="btn-secondary">Import</Link>
+            <Link href="/leads/new" className="btn-primary">Add lead</Link>
+          </div>
+        }
       />
 
-      <form className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" role="search">
-        <input name="q" defaultValue={q} placeholder="Search name, phone, email, area…" className="input sm:col-span-2 lg:col-span-1" />
-        <select name="status" defaultValue={status ?? ""} className="input">
+      <ViewBar query={query} manager={manager} saved={views && views.map((v) => ({ id: v.id, name: v.name, query: v.query, shared: v.shared, mine: v.userId === session.user.id }))} />
+
+      <form key={leadParams(query)} className="card mb-4 grid grid-cols-2 gap-3 p-3 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" role="search">
+        {(["view", "sort", "dir", "layout"] as const).map((k) => query[k] !== DEFAULT_QUERY[k] && <input key={k} type="hidden" name={k} value={query[k]} />)}
+        <input name="q" defaultValue={query.q} placeholder="Search name, phone, email, area…" aria-label="Search leads" className="input col-span-2 lg:col-span-1" />
+        <select name="status" defaultValue={query.status} aria-label="Status" className="input">
           <option value="">All statuses</option>
           {schema.leadStatusEnum.enumValues.map((s) => (
             <option key={s} value={s}>{STATUS_LABELS[s]}</option>
           ))}
         </select>
-        <select name="source" defaultValue={source ?? ""} className="input">
+        <select name="source" defaultValue={query.source} aria-label="Source" className="input">
           <option value="">All sources</option>
           {SOURCE_GROUPS.map((g) => (
             <optgroup key={g.label} label={g.label}>
@@ -86,7 +103,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           ))}
         </select>
         {manager && (
-          <select name="agent" defaultValue={agent ?? ""} className="input">
+          <select name="agent" defaultValue={query.agent} aria-label="Agent" className="input">
             <option value="">All agents</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>{a.name}</option>
@@ -96,51 +113,25 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
         <button className="btn-secondary">Filter</button>
       </form>
 
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-3 font-medium">Lead</th>
-              <th className="px-4 py-3 font-medium">Requirement</th>
-              <th className="px-4 py-3 font-medium">Source</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Score</th>
-              <th className="px-4 py-3 font-medium">Agent</th>
-              <th className="px-4 py-3 font-medium">Last activity</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {rows.map(({ lead, agentName }) => (
-              <tr key={lead.id} className="hover:bg-canvas">
-                <td className="px-4 py-3">
-                  <Link href={`/leads/${lead.id}`} className="font-medium hover:text-brand">{lead.name}</Link>
-                  <p className="text-xs text-slate-500">{formatPhone(lead.phone)}</p>
-                </td>
-                <td className="px-4 py-3">
-                  <p>{[lead.bedrooms != null ? `${lead.bedrooms}BR` : null, lead.propertyType, lead.area].filter(Boolean).join(" · ") || "—"}</p>
-                  <p className="text-xs text-slate-500">{formatBudget(lead.budgetMin, lead.budgetMax, session.org.currency)}</p>
-                </td>
-                <td className="px-4 py-3">{SOURCE_LABELS[lead.source]}</td>
-                <td className="px-4 py-3"><StatusBadge status={lead.status} /></td>
-                <td className="px-4 py-3"><ScoreBadge score={lead.score} /></td>
-                <td className="px-4 py-3">
-                  {agentName ? (
-                    <span className="inline-flex items-center gap-2"><Initials name={agentName} size="sm" />{agentName}</span>
-                  ) : (
-                    <span className="text-slate-400">Unassigned</span>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-slate-500">{timeAgo(lead.lastActivityAt)}</td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-slate-500">No leads match these filters.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      {board ? (
+        <LeadBoard
+          query={query}
+          currency={currency}
+          cards={show}
+          columns={statuses.map((status) => { const s = stages.find((x) => x.status === status); return { status, count: s?.n ?? 0, value: s?.value ?? 0 }; })}
+        />
+      ) : (
+        <>
+          <LeadTable key={leadParams(query, { page: query.page })} rows={show} query={query} agents={agents.filter((a) => a.isActive)} />
+          {pages > 1 && (
+            <nav aria-label="Pages" className="mt-4 flex items-center justify-between text-sm">
+              {query.page > 1 ? <Link className="btn-secondary" href={leadHref(query, { page: query.page - 1 })}>← Previous</Link> : <span />}
+              <span className="text-slate-500">Page {Math.min(query.page, pages)} of {pages}</span>
+              {query.page < pages ? <Link className="btn-secondary" href={leadHref(query, { page: query.page + 1 })}>Next →</Link> : <span />}
+            </nav>
+          )}
+        </>
+      )}
     </>
   );
 }
