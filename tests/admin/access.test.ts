@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseAccess } from "@/server/admin-access";
 import { addMonths, dubaiDay } from "@/lib/plan-dates";
 
-const form = (o: Record<string, string | string[]>) => {
+const form = (o: Record<string, string | string[] | undefined>) => {
   const fd = new FormData();
-  for (const [k, v] of Object.entries(o)) for (const x of [v].flat()) fd.append(k, x);
+  for (const [k, v] of Object.entries(o)) for (const x of [v ?? []].flat()) fd.append(k, x);
   return fd;
 };
 const ok = { name: "Acme", products: ["crm", "engage"], modules: ["calls"], seats: "5", accessUntil: "2027-01-31", annualPrice: "12,500" };
