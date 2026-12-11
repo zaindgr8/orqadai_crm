@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
@@ -51,7 +52,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
             </Link>
           ))}
         </nav>
-        <form className="ml-auto flex gap-2">
+        <Form action="/listings" data-nav scroll={false} className="ml-auto flex gap-2">
           {tab !== "all" && <input type="hidden" name="status" value={tab} />}
           <select name="purpose" defaultValue={purpose ?? ""} className="input h-9 w-auto py-1">
             <option value="">Sale and rent</option>
@@ -60,7 +61,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
           </select>
           <input name="q" defaultValue={q} placeholder="Search area, building, ref…" className="input h-9 w-56 py-1" />
           <button className="btn-secondary h-9">Search</button>
-        </form>
+        </Form>
       </div>
 
       {rows.length === 0 ? (

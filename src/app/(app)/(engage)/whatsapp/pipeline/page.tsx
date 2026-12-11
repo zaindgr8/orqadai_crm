@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRemembered } from '@/engage/lib/remember';
 import { ArrowRight, Bot, Hand, Search } from "lucide-react";
 import { api, displayName, STAGE_META, timeAgo, useLive } from "@/engage/lib/whatsapp/client";
 import { LEAD_STAGES, type Conversation, type LeadStage } from "@/engage/lib/whatsapp/types";
@@ -10,7 +11,7 @@ type Conv = Conversation & { sessionOpen: boolean };
 
 export default function Pipeline() {
   const router = useRouter();
-  const [convs, setConvs] = useState<Conv[] | null>(null);
+  const [convs, setConvs] = useRemembered<Conv[] | null>('whatsapppipeline:convs', null);
   const [query, setQuery] = useState("");
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<LeadStage | null>(null);

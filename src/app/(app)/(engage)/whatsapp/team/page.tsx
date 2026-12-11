@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useRemembered } from '@/engage/lib/remember';
 import { CheckCircle2, Loader2, Shuffle, Sparkles, UserPlus, Users, X } from "lucide-react";
 import { api, useLive } from "@/engage/lib/whatsapp/client";
 import { Avatar } from "@/engage/components/whatsapp/ui";
@@ -15,9 +16,9 @@ const MODES: { id: AssignmentSettings["mode"]; title: string; desc: string }[] =
 ];
 
 export default function TeamPage() {
-  const [me, setMe] = useState<SessionUser | null>(null);
-  const [agents, setAgents] = useState<Agent[] | null>(null);
-  const [rules, setRules] = useState<AssignmentSettings | null>(null);
+  const [me, setMe] = useRemembered<SessionUser | null>('whatsappteam:me', null);
+  const [agents, setAgents] = useRemembered<Agent[] | null>('whatsappteam:agents', null);
+  const [rules, setRules] = useRemembered<AssignmentSettings | null>('whatsappteam:rules', null);
   const [scoring, setScoring] = useState<Scoring | null>(null);
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState(false);

@@ -123,16 +123,26 @@ async function call<T>(key: string, path: string, revalidate = HOUR): Promise<T>
 
 type Page<T> = { count: number; next: string | null; results: T[] };
 
+// Also kept in memory for a few minutes, so filtering doesn't re-read every cached page.
+const CATALOGUE_TTL = 5 * 60_000;
+const catalogues = new Map<string, { at: number; projects: ReellyProject[] }>();
+
 /** Every published project the key can see, cached for an hour. */
 export async function reellyCatalogue(key: string): Promise<ReellyProject[]> {
-  const all: ReellyProject[] = [];
-  let next: string | null = `/projects?limit=100&offset=0&preferred_currency=AED`;
-  for (let i = 0; next && i < 40; i++) {
-    const page: Page<ReellyProject> = await call<Page<ReellyProject>>(key, next);
-    all.push(...page.results);
-    next = page.next;
+  const hit = catalogues.get(key);
+  if (hit && Date.now() - hit.at < CATALOGUE_TTL) return hit.projects;
+  const page = (offset: number) => call<Page<ReellyProject>>(key, `/projects?limit=100&offset=${offset}&preferred_currency=AED`);
+  const first = await page(0);
+  const size = first.results.length;
+  const offsets: number[] = [];
+  if (first.next && size) for (let o = size; o < first.count && offsets.length < 39; o += size) offsets.push(o);
+  // Four at a time: one by one took most of a minute the first time, all at once trips Reelly's rate limit.
+  const projects = [...first.results];
+  for (let i = 0; i < offsets.length; i += 4) {
+    for (const p of await Promise.all(offsets.slice(i, i + 4).map(page))) projects.push(...p.results);
   }
-  return all;
+  catalogues.set(key, { at: Date.now(), projects });
+  return projects;
 }
 
 export async function reellyProject(key: string, id: number) {

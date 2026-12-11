@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useRemembered } from '@/engage/lib/remember';
 import { AlertTriangle, CheckCircle2, Clock, FileSignature, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api, ErrorBar } from '@/engage/components/proptech/ui';
 import { STAGE_LABEL, WARN_DAYS, type Compliance, type Stage } from '@/engage/lib/proptech/compliance';
@@ -17,7 +18,7 @@ const fmt = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join(
 const left = (n: number | null) => (n === null ? '' : n < 0 ? `expired ${-n}d ago` : n === 0 ? 'expires today' : `${n}d left`);
 
 export default function CompliancePage() {
-  const [data, setData] = useState<{ items: Item[]; summary: Summary } | null>(null);
+  const [data, setData] = useRemembered<{ items: Item[]; summary: Summary } | null>('proptechcompliance:data', null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('action');
   useEffect(() => { api<{ items: Item[]; summary: Summary }>('/api/proptech/compliance').then(setData).catch((e: Error) => setError(e.message)); }, []);

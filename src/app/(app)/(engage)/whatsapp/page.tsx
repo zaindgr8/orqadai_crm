@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRemembered } from '@/engage/lib/remember';
 import {
   ArrowDownWideNarrow, ArrowLeft, Bot, Building2, Check, CheckCheck, CheckCircle2, ChevronDown, Clock, FileText, Globe, Hand, Loader2,
   Mail, MessageCircle, MinusCircle, PanelRight, PlusCircle, RefreshCw, Search, Send, Smile, Sparkles, SquarePen, StickyNote, Target, Timer, TriangleAlert, User, UserPlus, Wallet, X,
@@ -54,7 +55,7 @@ function writePref(key: string, v: string) {
 
 export default function Inbox() {
   const agentName = useAgentName();
-  const [convs, setConvs] = useState<Conv[] | null>(null);
+  const [convs, setConvs] = useRemembered<Conv[] | null>('whatsapp:convs', null);
   const [selected, setSelected] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
   const [filter, setFilter] = useState<FilterKey>("all");
@@ -68,8 +69,8 @@ export default function Inbox() {
   const [sort, setSort] = useState<"recent" | "priority">("recent");
   const [view, setView] = useState<View>("all");
   const [me, setMe] = useState<SessionUser | null>(null);
-  const [agents, setAgents] = useState<Agent[]>([]);
-  const [scoring, setScoring] = useState<Scoring | null>(null);
+  const [agents, setAgents] = useRemembered<Agent[]>('whatsapp:agents', []);
+  const [scoring, setScoring] = useRemembered<Scoring | null>('whatsapp:scoring', null);
   // Ticks every minute so "waiting" timers and the priority order stay current.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);

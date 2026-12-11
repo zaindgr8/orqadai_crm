@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
@@ -14,6 +15,8 @@ import { logoutAction } from "./actions";
 import { AssistantLauncher } from "@/components/assistant/launcher";
 import { runRotation } from "@/server/leads/rotation";
 import { CommandMenu } from "@/components/command-menu";
+import { NavProgress } from "@/components/nav-progress";
+import { WarmPages } from "@/components/warm-pages";
 import { ProductNav, type CrmSection } from "@/components/product-nav";
 import { LIVE_PRODUCTS, orgHasProduct, orgProducts, PRODUCTS } from "@/server/products";
 import { engageAccess } from "@/engage/lib/auth/current";
@@ -55,6 +58,9 @@ const NAV_SECTIONS = [
     ],
   },
 ] as const;
+
+// The pages agents move between all day, fetched ahead so they open at once.
+const WARM = ["/leads", "/dashboard", "/deals", "/tasks", "/calendar", "/listings", "/projects"];
 
 // Orqad AI Email's menu.
 const EMAIL_NAV = [
@@ -115,6 +121,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
+      <Suspense><NavProgress /></Suspense>
+      <WarmPages pages={orgHasProduct(org, "crm") ? WARM : []} />
       <aside className="relative z-30 flex shrink-0 flex-col bg-ink md:sticky md:top-0 md:h-screen md:w-60">
         <div className="flex items-center justify-between gap-3 px-4 py-4 md:block">
           <div className="flex items-center justify-between gap-2">

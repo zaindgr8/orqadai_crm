@@ -30,7 +30,7 @@ export default async function SettingsPage() {
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
 
-  const team = await db
+  const teamQuery = db
     .select({
       id: schema.users.id,
       name: schema.users.name,
@@ -47,16 +47,20 @@ export default async function SettingsPage() {
     .groupBy(schema.users.id)
     .orderBy(asc(schema.users.name));
 
-  const tokens = await db
+  const tokenQuery = db
     .select({ id: schema.apiTokens.id, name: schema.apiTokens.name, prefix: schema.apiTokens.prefix, readOnly: schema.apiTokens.readOnly, lastUsedAt: schema.apiTokens.lastUsedAt, createdAt: schema.apiTokens.createdAt })
     .from(schema.apiTokens)
     .where(and(eq(schema.apiTokens.userId, session.user.id), isNull(schema.apiTokens.revokedAt)))
     .orderBy(desc(schema.apiTokens.createdAt));
 
   const pick = (r: Omit<schema.AiSettings, "orgId" | "autoAct" | "encryptedKey" | "updatedById" | "updatedAt">) => ({ provider: r.provider, providerName: r.providerName, baseUrl: r.baseUrl, model: r.model, keyLast4: r.keyLast4 });
-  const [{ people }, company, mine, brand] = await Promise.all([loadPeople(session.org.id), companyAi(session.org.id), personalAi(session.user.id), getBrand(session.org.id, session.user.id)]);
+  const [team, tokens, [rot], { people }, company, mine, brand] = await Promise.all([
+    teamQuery,
+    tokenQuery,
+    db.select().from(schema.leadRotation).where(eq(schema.leadRotation.orgId, session.org.id)).limit(1),
+    loadPeople(session.org.id), companyAi(session.org.id), personalAi(session.user.id), getBrand(session.org.id, session.user.id),
+  ]);
 
-  const [rot] = await db.select().from(schema.leadRotation).where(eq(schema.leadRotation.orgId, session.org.id)).limit(1);
   const rotation: RotationValues = {
     enabled: rot?.enabled ?? false,
     minutes: rot?.minutes ?? 15,

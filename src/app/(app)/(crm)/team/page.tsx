@@ -31,13 +31,16 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const title = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
   const A = schema.activities;
-  const { people: everyone, ready } = await loadPeople(session.org.id);
-  const people = everyone.filter((p) => canSee(session, p.id));
-  const progress = manager ? await loadProgress(session.org.id, people.map((p) => p.id), from, to) : null;
   const owner = session.user.role === "owner";
-  const bosses = everyone.filter((p) => p.level === "head" || p.level === "manager");
+  const loadTeam = async () => {
+    const { people: everyone, ready } = await loadPeople(session.org.id);
+    const people = everyone.filter((p) => canSee(session, p.id));
+    const progress = manager ? await loadProgress(session.org.id, people.map((p) => p.id), from, to) : null;
+    return { everyone, ready, people, progress };
+  };
 
-  const [targets, acts, deals, att, todayAtt] = await Promise.all([
+  const [{ everyone, ready, people, progress }, targets, acts, deals, att, todayAtt] = await Promise.all([
+    loadTeam(),
     db.select().from(schema.targets).where(and(eq(schema.targets.orgId, session.org.id), eq(schema.targets.month, month))),
     db
       .select({
@@ -63,6 +66,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
     db.select().from(schema.attendance).where(and(eq(schema.attendance.orgId, session.org.id), eq(schema.attendance.workDate, today))),
   ]);
 
+  const bosses = everyone.filter((p) => p.level === "head" || p.level === "manager");
   const t = (uid: string) => targets.find((x) => x.userId === uid);
   const a = (uid: string) => acts.find((x) => x.userId === uid);
   const checkedInToday = todayAtt.filter((x) => people.some((p) => p.id === x.userId)).length;

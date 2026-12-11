@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useRemembered } from '@/engage/lib/remember';
 import { AlertTriangle, Building2, ImageOff, Loader2, Plus } from 'lucide-react';
 import { api, ErrorBar, PortalChip, StatusChip, ago } from '@/engage/components/proptech/ui';
 import { LISTING_STATUSES, PORTAL_LABEL, PORTALS, PROPERTY_TYPE_LABEL, fmtAed, type ListingSummary } from '@/engage/lib/proptech/types';
@@ -8,8 +9,8 @@ import { LISTING_STATUSES, PORTAL_LABEL, PORTALS, PROPERTY_TYPE_LABEL, fmtAed, t
 type Agent = { username: string; name: string };
 
 export default function AutoListingPage() {
-  const [rows, setRows] = useState<ListingSummary[] | null>(null);
-  const [agents, setAgents] = useState<Agent[]>([]);
+  const [rows, setRows] = useRemembered<ListingSummary[] | null>('proptech:rows', null);
+  const [agents, setAgents] = useRemembered<Agent[]>('proptech:agents', []);
   const [f, setF] = useState({ status: '', portal: '', agent: '' });
   const [error, setError] = useState('');
 

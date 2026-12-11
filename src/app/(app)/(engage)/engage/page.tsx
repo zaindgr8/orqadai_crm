@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import SetupBanner from '@/engage/components/shell/SetupBanner';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRemembered } from '@/engage/lib/remember';
 import {
   ArrowRight, BellRing, Flame, Hand, Loader2, MessageCircle, PhoneCall, RefreshCw, Search, TriangleAlert, Users,
 } from 'lucide-react';
@@ -35,7 +36,7 @@ const label = (s?: string) => (s ? STAGE_LABEL[s] ?? s.replace(/_/g, ' ') : '');
 type Filter = 'all' | 'both' | Channel;
 
 export default function Home() {
-  const [data, setData] = useState<Overview | null>(null);
+  const [data, setData] = useRemembered<Overview | null>('engage:data', null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('all');

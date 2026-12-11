@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRemembered } from '@/engage/lib/remember';
 import { usePathname } from 'next/navigation';
 import { api } from '@/engage/lib/voice/calls';
 import type { DashboardConfig, LeanCall } from '@/engage/lib/voice/types';
@@ -51,13 +52,13 @@ export function useDashboard() {
 }
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<DashboardConfig | null>(null);
+  const [config, setConfig] = useRemembered<DashboardConfig | null>('voicedashboard-context.tsx:config', null);
   const [configError, setConfigError] = useState('');
   const [days, setDaysState] = useState(30);
-  const [calls, setCalls] = useState<LeanCall[]>([]);
-  const [prevCalls, setPrevCalls] = useState<LeanCall[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [loadedAt, setLoadedAt] = useState(0);
+  const [calls, setCalls] = useRemembered<LeanCall[]>('voicedashboard-context.tsx:calls', []);
+  const [prevCalls, setPrevCalls] = useRemembered<LeanCall[]>('voicedashboard-context.tsx:prevCalls', []);
+  const [loaded, setLoaded] = useRemembered('voicedashboard-context.tsx:loaded', false as boolean);
+  const [loadedAt, setLoadedAt] = useRemembered('voicedashboard-context.tsx:loadedAt', 0 as number);
   const [loading, setLoading] = useState(false);
   const [history, setHistoryState] = useState<HistoryFilters>({ q: '', agent: '', outcome: '', sentiment: '', success: '', page: 0 });
   const [callPrefill, setCallPrefill] = useState<CallPrefill | null>(null);

@@ -2,15 +2,16 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useRemembered } from '@/engage/lib/remember';
 import { api, fmt } from '@/engage/lib/voice/calls';
 import type { Batch } from '@/engage/lib/voice/types';
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export default function CampaignsPage() {
-  const [batches, setBatches] = useState<Batch[] | null>(null);
+  const [batches, setBatches] = useRemembered<Batch[] | null>('callscampaigns:batches', null);
   const [error, setError] = useState('');
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useRemembered('callscampaigns:now', 0 as number);
 
   useEffect(() => {
     let cancelled = false;

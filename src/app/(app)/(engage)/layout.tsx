@@ -1,4 +1,5 @@
 import { engageAccess } from "@/engage/lib/auth/current";
+import { EngageMemory } from "@/engage/lib/remember";
 import { getWorkspace } from "@/engage/lib/tenant/workspaces";
 import WorkspaceBlocked from "@/engage/components/shell/WorkspaceBlocked";
 
@@ -18,5 +19,5 @@ export default async function EngageLayout({ children }: { children: React.React
   if (!access.user.platformAdmin && (!ws || ws.status !== "active")) {
     return <WorkspaceBlocked name={ws?.name ?? access.user.workspaceName} status={ws?.status ?? "missing"} />;
   }
-  return <div className="engage-app">{children}</div>;
+  return <div className="engage-app"><EngageMemory id={`${access.user.workspace}|${access.user.username}`}>{children}</EngageMemory></div>;
 }

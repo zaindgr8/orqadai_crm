@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRemembered } from '@/engage/lib/remember';
 import { ArrowDownWideNarrow, ArrowRight, Download, Hand, MessageCircle, Search, X } from "lucide-react";
 import { api, timeAgo, useLive } from "@/engage/lib/whatsapp/client";
 import { Avatar, PriorityBadge, ScoreRing } from "@/engage/components/whatsapp/ui";
@@ -44,7 +45,7 @@ const leadName = (l: WaLead) => l.name || l.wa_name || l.phone;
 
 export default function LeadsPage() {
   const router = useRouter();
-  const [leads, setLeads] = useState<WaLead[] | null>(null);
+  const [leads, setLeads] = useRemembered<WaLead[] | null>('whatsappleads:leads', null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("all");

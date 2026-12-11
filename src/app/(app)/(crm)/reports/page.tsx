@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
 import { inTeam } from "@/server/team";
@@ -63,7 +64,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             );
           })}
         </div>
-        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+        <Form action="/reports" data-nav scroll={false} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
           <div>
             <label className="label" htmlFor="from">From</label>
             <input id="from" name="from" type="date" defaultValue={f.fromKey} className="input" />
@@ -99,7 +100,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             </select>
           </div>
           <button className="btn-secondary self-end">Apply</button>
-        </form>
+        </Form>
       </section>
 
       {/* Totals */}

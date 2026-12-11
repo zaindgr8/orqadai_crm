@@ -23,7 +23,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const filter = typeof sp.status === "string" ? sp.status : "all";
 
   const O = schema.organizations;
-  const rows = await db
+  const rowsQuery = db
     .select({
       org: O,
       users: sql<number>`(select count(*) from ${schema.users} u where u.org_id = organizations.id and u.is_active)`.mapWith(Number),
@@ -36,10 +36,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     .where(filter === "all" ? undefined : sql`${O.status}::text = ${filter}`)
     .orderBy(sql`case ${O.status}::text when 'pending' then 0 when 'active' then 1 when 'suspended' then 2 else 3 end`, desc(O.createdAt));
 
-  const [engage, onPackage] = await Promise.all([engageByCompany(), companyPackages()]);
-
   const R = schema.supportRequests;
-  const requests = await db
+  const requestsQuery = db
     .select({ r: R, org: schema.organizations.name, orgId: schema.organizations.id, user: schema.users.name, email: schema.users.email, phone: schema.users.phone })
     .from(R)
     .innerJoin(schema.organizations, eq(schema.organizations.id, R.orgId))
@@ -48,15 +46,18 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     .orderBy(desc(R.createdAt))
     .limit(50);
 
-  const keys = await db
+  const keysQuery = db
     .select({ k: schema.portalCredentials, org: schema.organizations.name, orgId: schema.organizations.id })
     .from(schema.portalCredentials)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.portalCredentials.orgId))
     .orderBy(desc(schema.portalCredentials.updatedAt))
     .limit(50);
 
-  const all = filter === "all" ? rows : await db.select({ status: O.status, seats: O.seats, annualPrice: O.annualPrice, accessUntil: O.accessUntil }).from(O);
-  const plain = all.map((r) => ("org" in r ? r.org : r));
+  const [rows, engage, onPackage, requests, keys, others] = await Promise.all([
+    rowsQuery, engageByCompany(), companyPackages(), requestsQuery, keysQuery,
+    filter === "all" ? null : db.select({ status: O.status, seats: O.seats, annualPrice: O.annualPrice, accessUntil: O.accessUntil }).from(O),
+  ]);
+  const plain = others ?? rows.map((r) => r.org);
   const now = nowMs();
   const active = plain.filter((o) => o.status === "active");
   const stats = [

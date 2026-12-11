@@ -246,3 +246,8 @@ h3 {
 
 
 
+
+/* Shown from the click until the next page is ready (components/nav-progress.tsx). */
+.nav-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 100; pointer-events: none; background: #ff7b5c; transform-origin: left; animation: nav-progress 8s cubic-bezier(0.05, 0.7, 0.2, 1) forwards; }
+@keyframes nav-progress { from { transform: scaleX(0.08); } to { transform: scaleX(0.95); } }
+@media (prefers-reduced-motion: reduce) { .nav-progress { animation: none; } }

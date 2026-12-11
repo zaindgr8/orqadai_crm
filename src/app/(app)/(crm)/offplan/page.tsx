@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { canManage, requireUser } from "@/server/auth";
 import { areaName, bedsLabel, getReellyKey, handoverLabel, handoverYear, ReellyError, reellyCatalogue, regionName, type ReellyProject } from "@/server/reelly";
@@ -144,7 +145,7 @@ export default async function OffplanPage({ searchParams }: PageProps<"/offplan"
         }
       />
 
-      <form className="card mb-4 grid gap-2 p-3 sm:grid-cols-3 lg:grid-cols-6">
+      <Form action="/offplan" data-nav scroll={false} className="card mb-4 grid gap-2 p-3 sm:grid-cols-3 lg:grid-cols-6">
         {currency === "USD" && <input type="hidden" name="cur" value="USD" />}
         {unit === "m2" && <input type="hidden" name="unit" value="m2" />}
         {!showMap && <input type="hidden" name="view" value="list" />}
@@ -164,7 +165,7 @@ export default async function OffplanPage({ searchParams }: PageProps<"/offplan"
           {active > 0 && <Link href="/offplan" className="text-xs text-slate-500 underline hover:text-ink">Reset all ({active})</Link>}
           <span className="ml-auto text-sm font-semibold text-brand">{rows.length.toLocaleString()} projects</span>
         </div>
-      </form>
+      </Form>
 
       {rows.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">No projects match. Try fewer filters.</div>

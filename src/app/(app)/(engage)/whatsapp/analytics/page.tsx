@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useRemembered } from '@/engage/lib/remember';
 import { Loader2 } from "lucide-react";
 import { api, STAGE_META, useLive } from "@/engage/lib/whatsapp/client";
 import { LEAD_STAGES, type LeadStage } from "@/engage/lib/whatsapp/types";
@@ -23,7 +24,7 @@ const SERIES = [
 ] as const;
 
 export default function Analytics() {
-  const [s, setS] = useState<Stats | null>(null);
+  const [s, setS] = useRemembered<Stats | null>('whatsappanalytics:s', null);
   const [hover, setHover] = useState<number | null>(null);
   const load = useCallback(() => api<Stats>("/api/whatsapp/stats").then(setS).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);

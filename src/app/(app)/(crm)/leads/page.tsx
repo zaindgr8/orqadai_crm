@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { and, count, eq, sql } from "drizzle-orm";
 import { inTeam } from "@/server/team";
@@ -85,7 +86,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
 
       <ViewBar query={query} manager={manager} saved={views && views.map((v) => ({ id: v.id, name: v.name, query: v.query, shared: v.shared, mine: v.userId === session.user.id }))} />
 
-      <form key={leadParams(query)} className="card mb-4 grid grid-cols-2 gap-3 p-3 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" role="search">
+      <Form action="/leads" data-nav scroll={false} key={leadParams(query)} className="card mb-4 grid grid-cols-2 gap-3 p-3 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" role="search">
         {(["view", "sort", "dir", "layout"] as const).map((k) => query[k] !== DEFAULT_QUERY[k] && <input key={k} type="hidden" name={k} value={query[k]} />)}
         <input name="q" defaultValue={query.q} placeholder="Search name, phone, email, area…" aria-label="Search leads" className="input col-span-2 lg:col-span-1" />
         <select name="status" defaultValue={query.status} aria-label="Status" className="input">
@@ -111,7 +112,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           </select>
         )}
         <button className="btn-secondary">Filter</button>
-      </form>
+      </Form>
 
       {board ? (
         <LeadBoard
