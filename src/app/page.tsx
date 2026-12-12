@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getCurrentUser } from "@/server/auth";
 import { Logo, LogoMark } from "@/components/logo";
 import { Icon, type IconName } from "@/components/icons";
+import { DemoVideo } from "@/components/demo-video";
 import { DashboardMock, HeroMock, InboxMock, PasteMock, TeamMock } from "@/components/landing-mocks";
 import { SITE, siteUrl } from "@/lib/site";
 
@@ -98,6 +99,16 @@ export default async function LandingPage() {
         featureList: [...CRM, ...ENGAGE].map((f) => f.title),
         publisher: { "@id": `${url}/#organization` },
       },
+      {
+        "@type": "VideoObject",
+        name: "Orqad AI product demo",
+        description: "A walk through the Orqad AI real estate CRM: leads from every portal, the dashboard, lead timelines, WhatsApp brochures and closed deals.",
+        thumbnailUrl: `${url}/video/orqad-demo-poster.jpg`,
+        contentUrl: `${url}/video/orqad-demo.mp4`,
+        uploadDate: "2026-12-12",
+        duration: "PT1M44S",
+        publisher: { "@id": `${url}/#organization` },
+      },
       { "@type": "FAQPage", mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
     ],
   };
@@ -114,6 +125,7 @@ export default async function LandingPage() {
         <div className={`${wrap} flex items-center justify-between gap-4 py-3`}>
           <Link href="/" aria-label="Orqad AI CRM home"><Logo /></Link>
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate md:flex" aria-label="Sections">
+            <a href="#demo" className="hover:text-ink">Demo</a>
             <a href="#crm" className="hover:text-ink">CRM</a>
             <a href="#engage" className="hover:text-ink">Engage</a>
             <a href="#ai" className="hover:text-ink">AI</a>
@@ -146,7 +158,7 @@ export default async function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href={start.href} className={cta}>{start.label} <Icon name="arrowRight" /></Link>
-              <a href="#crm" className="btn h-12 rounded-full border border-ink/20 px-6 text-base hover:bg-white">See how it works</a>
+              <a href="#demo" className="btn h-12 rounded-full border border-ink/20 px-6 text-base hover:bg-white">Watch the demo</a>
             </div>
           </div>
           <HeroMock />
@@ -156,6 +168,25 @@ export default async function LandingPage() {
           <div className={`${wrap} flex flex-wrap items-center justify-center gap-2 py-6`}>
             <p className="mr-2 text-sm font-bold">Bring in leads from</p>
             {SOURCES.map((s) => <span key={s} className="rounded-full border border-line bg-cream px-3.5 py-1 text-sm font-medium text-ink/80">{s}</span>)}
+          </div>
+        </section>
+
+        {/* Product demo video */}
+        <section id="demo" className="scroll-mt-16 py-16 lg:py-24" aria-labelledby="demo-title">
+          <div className={wrap}>
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="text-sm font-bold uppercase tracking-[0.14em] text-coral-dark">See it in action</p>
+              <h2 id="demo-title" className={`mt-3 ${h2}`}>Orqad AI in under two minutes</h2>
+              <p className="mt-4 text-lg text-slate">
+                A walk through the real app: leads arriving from every portal, the dashboard, a lead&apos;s timeline, brochures sent on WhatsApp and deals closed.
+              </p>
+            </div>
+            <div className="mx-auto mt-10 max-w-5xl">
+              <DemoVideo src="/video/orqad-demo.mp4" poster="/video/orqad-demo-poster.jpg" label="Orqad AI product demo" />
+            </div>
+            <div className="mt-8 flex justify-center">
+              <Link href={start.href} className={cta}>{start.label} <Icon name="arrowRight" /></Link>
+            </div>
           </div>
         </section>
 
